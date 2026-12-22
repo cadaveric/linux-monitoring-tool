@@ -7,8 +7,11 @@ const SPARKLINE_CAPACITY = 60;
 const SPARKLINE_WIDTH = 48;
 const SPARKLINE_HEIGHT = 16;
 
-export function buildMetricRow(label) {
-    const actor = new St.BoxLayout({ vertical: false, style_class: 'monitor-overlay-row' });
+export function buildMetricRow(label, { maxValue } = {}) {
+    const actor = new St.BoxLayout({
+        orientation: Clutter.Orientation.HORIZONTAL,
+        style_class: 'monitor-overlay-row',
+    });
 
     const labelWidget = new St.Label({
         text: label,
@@ -19,6 +22,7 @@ export function buildMetricRow(label) {
         text: '--',
         style_class: 'monitor-overlay-value',
         y_align: Clutter.ActorAlign.CENTER,
+        x_align: Clutter.ActorAlign.END,
     });
     const sparkline = new St.DrawingArea({ width: SPARKLINE_WIDTH, height: SPARKLINE_HEIGHT });
     const history = new RingBuffer(SPARKLINE_CAPACITY);
@@ -32,7 +36,7 @@ export function buildMetricRow(label) {
         cr.setLineWidth(1);
 
         if (values.length > 1) {
-            const max = Math.max(...values, 1);
+            const max = maxValue ?? Math.max(...values, 1);
             const step = width / (SPARKLINE_CAPACITY - 1);
             const offset = SPARKLINE_CAPACITY - values.length;
             values.forEach((value, i) => {
@@ -58,16 +62,22 @@ export function buildMetricRow(label) {
 }
 
 export function updateSparkline(row, newValue) {
+    if (!Number.isFinite(newValue)) {
+        return;
+    }
     row.history.push(newValue);
     row.valueLabel.set_text(String(Math.round(newValue)));
     row.sparkline.queue_repaint();
 }
 
 export function buildOverlayWidget() {
-    const actor = new St.BoxLayout({ vertical: true, style_class: 'monitor-overlay-box' });
-    const cpu = buildMetricRow('CPU');
-    const ram = buildMetricRow('RAM');
-    const disk = buildMetricRow('DISK');
+    const actor = new St.BoxLayout({
+        orientation: Clutter.Orientation.VERTICAL,
+        style_class: 'monitor-overlay-box',
+    });
+    const cpu = buildMetricRow('CPU', { maxValue: 100 });
+    const ram = buildMetricRow('RAM', { maxValue: 100 });
+    const disk = buildMetricRow('DISK', { maxValue: 100 });
     const net = buildMetricRow('NET');
 
     actor.add_child(cpu.actor);

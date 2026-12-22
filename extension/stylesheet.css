@@ -2,6 +2,12 @@
     background-color: rgba(20, 20, 20, 0.72);
     border-radius: 10px;
     padding: 8px 10px;
+    spacing: 4px;
+    min-width: 190px;
+}
+
+.monitor-overlay-row {
+    spacing: 6px;
 }
 
 .monitor-overlay-label {
@@ -13,4 +19,5 @@
     font-size: 11px;
     color: #9fd9ff;
     font-weight: bold;
+    min-width: 64px;
 }
