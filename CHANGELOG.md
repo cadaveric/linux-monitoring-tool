@@ -34,23 +34,41 @@
   `.visible` and was silently overriding the hide; repositions on
   monitor changes (was stranding itself after a resolution/dock change).
 
+- First live-Shell load (after the user rebooted): `gnome-extensions info`
+  reported `State: ERROR`. `journalctl` showed
+  `Error: Unrecognized parameter "affectsInputRegion"` from
+  `Main.layoutManager.addChrome()` — this Shell version's `addChrome()`
+  only accepts `trackFullscreen`/`affectsStruts` (confirmed via
+  `gresource extract` of `layout.js`), so the extension errored out
+  before building the widget. Fixed by dropping the invalid parameter;
+  click-through doesn't need one here since every St widget used
+  defaults `reactive` to `false` already (confirmed via GObject property
+  introspection), which is what actually makes Clutter pass pointer
+  events through to the window below.
+
 ### Handoff — outstanding work
 
-**Live-in-Shell verification has not been done yet.** GNOME Shell on
-Wayland only picks up a brand-new extension directory, and re-imports
-edited extension JS, after a full logout/login — this was confirmed
-during implementation (`gnome-extensions list` doesn't see the extension
-at all pre-login) but intentionally deferred to a single logout/login
-rather than doing it mid-implementation (see
-`.superpowers/sdd/2026-12-22-system-monitor-overlay/progress.md` for the
-full reasoning). The Critical bug this review found (`St.BoxLayout`'s
-`vertical` property) is proof that a live load can surface defects no
-static check catches — treat the current state as "should work, not yet
-proven" until someone does the following once, after logging back in:
+**Live-in-Shell verification is still in progress.** GNOME Shell caches
+an extension's JS after the first import for the session, so the
+`addChrome()` fix above needs **one more logout/login** before it can be
+tested — editing the file and re-running `enable`/`disable` after the
+reboot did not pick it up (confirmed: the journal kept showing the old,
+pre-fix error with its original timestamp). This is the same
+caching behavior documented in `README.md`'s Wayland caveat, now directly
+observed rather than just reasoned about.
 
-1. `gnome-extensions enable monitor-overlay@ikatsarov.dev`
+Two real bugs have now been caught this way that no static check could
+have found (`St.BoxLayout`'s `vertical` property in review, and this
+`addChrome()` parameter after the reboot) — treat anything not yet
+exercised live as "should work, not yet proven." After the next
+logout/login:
+
+1. `gnome-extensions enable monitor-overlay@ikatsarov.dev`, then
+   `gnome-extensions info monitor-overlay@ikatsarov.dev` — look for
+   `State: Active`, not `ERROR`.
 2. Confirm the overlay actually renders (labels, sparklines, CPU/RAM/disk/net
-   all updating).
+   all updating) and that clicking through it still reaches the window
+   underneath.
 3. Toggle `disable`/`enable` a few times in a row and check
    `journalctl --user -b | grep -i monitor-overlay` for no repeated
    warnings (stray timers / duplicate widgets).
@@ -60,6 +78,8 @@ proven" until someone does the following once, after logging back in:
    corner, opacity, and metric-visibility toggles apply without
    restarting the extension.
 
-No code changes should be needed for this to work, but if something
-doesn't render or behave as expected, that is exactly the class of bug
-this handoff note exists to flag.
+If `State: ERROR` persists, re-check `journalctl --user -b | grep -i
+monitor-overlay` for a new stack trace — there may be a fourth
+Shell-API mismatch of the same kind, and the fix pattern is the same:
+`gresource extract /usr/lib/gnome-shell/libshell-51.so <path>` to read
+the real source GNOME Shell is running, rather than guessing.
