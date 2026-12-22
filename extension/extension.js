@@ -22,10 +22,17 @@ export default class MonitorOverlayExtension extends Extension {
         this._prevCpu = null;
         this._prevNet = null;
         this._lastDiskPercent = undefined;
+        this._settings = this.getSettings();
 
         Main.layoutManager.addChrome(actor, { affectsInputRegion: false, trackFullscreen: true });
         actor.connect('notify::width', () => this._positionWidget());
+        actor.connect('notify::height', () => this._positionWidget());
+
+        this._applyOpacity();
+        this._applyRowVisibility();
         this._positionWidget();
+
+        this._settingsChangedId = this._settings.connect('changed', (_settings, key) => this._onSettingChanged(key));
 
         this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             this._tick();
@@ -71,6 +78,11 @@ export default class MonitorOverlayExtension extends Extension {
             Main.screenShield.disconnect(this._sessionModeId);
             this._sessionModeId = null;
         }
+        if (this._settingsChangedId && this._settings) {
+            this._settings.disconnect(this._settingsChangedId);
+            this._settingsChangedId = null;
+        }
+        this._settings = null;
         if (this._actor) {
             Main.layoutManager.removeChrome(this._actor);
             this._actor.destroy();
@@ -89,10 +101,50 @@ export default class MonitorOverlayExtension extends Extension {
     _positionWidget() {
         const monitor = Main.layoutManager.primaryMonitor;
         const workArea = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-        this._actor.set_position(
-            workArea.x + workArea.width - this._actor.width - EDGE_MARGIN,
-            workArea.y + EDGE_MARGIN
-        );
+        const corner = this._settings.get_string('corner');
+        const isRight = corner.endsWith('right');
+        const isBottom = corner.startsWith('bottom');
+        const x = isRight
+            ? workArea.x + workArea.width - this._actor.width - EDGE_MARGIN
+            : workArea.x + EDGE_MARGIN;
+        const y = isBottom
+            ? workArea.y + workArea.height - this._actor.height - EDGE_MARGIN
+            : workArea.y + EDGE_MARGIN;
+        this._actor.set_position(x, y);
+    }
+
+    _applyOpacity() {
+        this._actor.opacity = Math.round(this._settings.get_double('opacity') * 255);
+    }
+
+    _applyRowVisibility() {
+        this._rows.cpu.actor.visible = this._settings.get_boolean('show-cpu');
+        this._rows.ram.actor.visible = this._settings.get_boolean('show-ram');
+        this._rows.disk.actor.visible = this._settings.get_boolean('show-disk');
+        this._rows.net.actor.visible = this._settings.get_boolean('show-net');
+    }
+
+    _onSettingChanged(key) {
+        switch (key) {
+            case 'corner':
+                this._positionWidget();
+                break;
+            case 'opacity':
+                this._applyOpacity();
+                break;
+            case 'show-cpu':
+                this._rows.cpu.actor.visible = this._settings.get_boolean('show-cpu');
+                break;
+            case 'show-ram':
+                this._rows.ram.actor.visible = this._settings.get_boolean('show-ram');
+                break;
+            case 'show-disk':
+                this._rows.disk.actor.visible = this._settings.get_boolean('show-disk');
+                break;
+            case 'show-net':
+                this._rows.net.actor.visible = this._settings.get_boolean('show-net');
+                break;
+        }
     }
 
     _readFile(path) {

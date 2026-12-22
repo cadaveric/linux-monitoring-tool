@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.monitor-overlay" path="/org/gnome/shell/extensions/monitor-overlay/">
+    <key name="corner" type="s">
+      <choices>
+        <choice value='top-right'/>
+        <choice value='top-left'/>
+        <choice value='bottom-right'/>
+        <choice value='bottom-left'/>
+      </choices>
+      <default>'top-right'</default>
+      <summary>Corner</summary>
+      <description>Which screen corner the overlay is anchored to.</description>
+    </key>
+    <key name="opacity" type="d">
+      <range min="0.3" max="1.0"/>
+      <default>0.72</default>
+      <summary>Opacity</summary>
+      <description>Overlay opacity, from 0.3 (very translucent) to 1.0 (opaque).</description>
+    </key>
+    <key name="show-cpu" type="b">
+      <default>true</default>
+      <summary>Show CPU</summary>
+      <description>Whether to show the CPU row.</description>
+    </key>
+    <key name="show-ram" type="b">
+      <default>true</default>
+      <summary>Show RAM</summary>
+      <description>Whether to show the RAM row.</description>
+    </key>
+    <key name="show-disk" type="b">
+      <default>true</default>
+      <summary>Show disk</summary>
+      <description>Whether to show the disk row.</description>
+    </key>
+    <key name="show-net" type="b">
+      <default>true</default>
+      <summary>Show network</summary>
+      <description>Whether to show the network row.</description>
+    </key>
+  </schema>
+</schemalist>

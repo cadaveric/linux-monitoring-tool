@@ -3,5 +3,6 @@
   "name": "System Monitor Overlay",
   "description": "Always-visible, click-through CPU/RAM/disk/network overlay",
   "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
-  "url": ""
+  "url": "",
+  "settings-schema": "org.gnome.shell.extensions.monitor-overlay"
 }
