@@ -32,6 +32,25 @@ export default class MonitorOverlayExtension extends Extension {
             return GLib.SOURCE_CONTINUE;
         });
 
+        this._isLocked = false;
+        this._overviewShowId = Main.overview.connect('showing', () => this._actor.hide());
+        this._overviewHideId = Main.overview.connect('hiding', () => {
+            if (!this._isLocked) {
+                this._actor.show();
+            }
+        });
+
+        if (Main.screenShield) {
+            this._sessionModeId = Main.screenShield.connect('locked-changed', () => {
+                this._isLocked = Main.screenShield.locked;
+                if (this._isLocked) {
+                    this._actor.hide();
+                } else if (!Main.overview.visible) {
+                    this._actor.show();
+                }
+            });
+        }
+
         console.log('MonitorOverlay: enabled');
     }
 
@@ -39,6 +58,18 @@ export default class MonitorOverlayExtension extends Extension {
         if (this._timeoutId) {
             GLib.source_remove(this._timeoutId);
             this._timeoutId = null;
+        }
+        if (this._overviewShowId) {
+            Main.overview.disconnect(this._overviewShowId);
+            this._overviewShowId = null;
+        }
+        if (this._overviewHideId) {
+            Main.overview.disconnect(this._overviewHideId);
+            this._overviewHideId = null;
+        }
+        if (this._sessionModeId && Main.screenShield) {
+            Main.screenShield.disconnect(this._sessionModeId);
+            this._sessionModeId = null;
         }
         if (this._actor) {
             Main.layoutManager.removeChrome(this._actor);
@@ -50,6 +81,7 @@ export default class MonitorOverlayExtension extends Extension {
         this._prevNet = null;
         this._lastDiskPercent = undefined;
         this._tickCount = 0;
+        this._isLocked = false;
 
         console.log('MonitorOverlay: disabled');
     }
