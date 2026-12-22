@@ -30,9 +30,12 @@ enable the extension yet, log out and back in once, then run:
 gnome-extensions enable monitor-overlay@ikatsarov.dev
 ```
 
-This is a one-time step the first time the extension is installed; later
-updates to the extension's files take effect on the next normal
-enable/disable or login, no logout required.
+GNOME Shell imports an extension's JavaScript only once per session and
+caches the module, so **code changes under `extension/` also require a
+logout/login to take effect** — re-enabling the extension re-runs the
+already-cached `enable()`, it does not re-import edited files. Only
+`stylesheet.css` and GSettings-backed preference values apply live on a
+simple re-enable.
 
 ## Preferences
 
@@ -46,8 +49,17 @@ Change the corner, opacity, and which of CPU/RAM/disk/network are shown.
 
 The pure logic modules (metric parsing, network filtering, rate
 formatting, disk usage, the sparkline ring buffer) have unit tests that
-run directly under GJS, no GNOME Shell required:
+run directly under GJS, no GNOME Shell process required. Two of them
+(`widgetGiProps.test.js`, `updateSparkline.test.js`) import `gi://St` to
+check the widget code's GObject property usage via introspection, which
+needs the Shell's own typelib/library paths since they aren't on GJS's
+default search path outside a running Shell:
 
 ```bash
+export GI_TYPELIB_PATH=/usr/lib/gnome-shell:/usr/lib/x86_64-linux-gnu/mutter-51
+export LD_LIBRARY_PATH=/usr/lib/gnome-shell:/usr/lib/x86_64-linux-gnu/mutter-51
 for f in extension/tests/*.test.js; do gjs --module "$f"; done
 ```
+
+(Adjust the mutter path for your distro/architecture if it differs —
+check with `find /usr/lib* -iname 'Meta-*.typelib'`.)

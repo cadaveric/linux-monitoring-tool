@@ -6,7 +6,7 @@ import Gio from 'gi://Gio';
 import { parseCpuSnapshot, cpuPercentFromSnapshots, parseMemInfo, memPercentFromMemInfo } from './lib/procStats.js';
 import { parseNetDev, combinedThroughputBytes } from './lib/netStats.js';
 import { isPhysicalInterface } from './lib/netFilter.js';
-import { formatByteRate } from './lib/rateFormatter.js';
+import { formatByteRate, bytesPerSecond } from './lib/rateFormatter.js';
 import { diskPercentFromSizes } from './lib/diskUsage.js';
 import { buildOverlayWidget, updateSparkline } from './lib/widget.js';
 
@@ -21,6 +21,7 @@ export default class MonitorOverlayExtension extends Extension {
         this._tickCount = 0;
         this._prevCpu = null;
         this._prevNet = null;
+        this._prevNetTimeMicros = null;
         this._lastDiskPercent = undefined;
         this._settings = this.getSettings();
 
@@ -39,11 +40,21 @@ export default class MonitorOverlayExtension extends Extension {
             return GLib.SOURCE_CONTINUE;
         });
 
+        this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => this._positionWidget());
+
         this._isLocked = false;
-        this._overviewShowId = Main.overview.connect('showing', () => this._actor.hide());
+        // Hidden state is expressed as opacity, not `actor.visible`:
+        // `trackFullscreen: true` makes LayoutManager._updateActorVisibility()
+        // the sole owner of `.visible` (it recomputes it on every fullscreen,
+        // monitor, and session-mode change), so a competing `.hide()`/`.show()`
+        // here would just get overwritten by the next such event while the
+        // overview is open. Opacity is never touched by that code path.
+        this._overviewShowId = Main.overview.connect('showing', () => {
+            this._actor.opacity = 0;
+        });
         this._overviewHideId = Main.overview.connect('hiding', () => {
             if (!this._isLocked) {
-                this._actor.show();
+                this._applyOpacity();
             }
         });
 
@@ -51,9 +62,9 @@ export default class MonitorOverlayExtension extends Extension {
             this._sessionModeId = Main.screenShield.connect('locked-changed', () => {
                 this._isLocked = Main.screenShield.locked;
                 if (this._isLocked) {
-                    this._actor.hide();
+                    this._actor.opacity = 0;
                 } else if (!Main.overview.visible) {
-                    this._actor.show();
+                    this._applyOpacity();
                 }
             });
         }
@@ -65,6 +76,10 @@ export default class MonitorOverlayExtension extends Extension {
         if (this._timeoutId) {
             GLib.source_remove(this._timeoutId);
             this._timeoutId = null;
+        }
+        if (this._monitorsChangedId) {
+            Main.layoutManager.disconnect(this._monitorsChangedId);
+            this._monitorsChangedId = null;
         }
         if (this._overviewShowId) {
             Main.overview.disconnect(this._overviewShowId);
@@ -91,6 +106,7 @@ export default class MonitorOverlayExtension extends Extension {
         this._rows = null;
         this._prevCpu = null;
         this._prevNet = null;
+        this._prevNetTimeMicros = null;
         this._lastDiskPercent = undefined;
         this._tickCount = 0;
         this._isLocked = false;
@@ -100,6 +116,11 @@ export default class MonitorOverlayExtension extends Extension {
 
     _positionWidget() {
         const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor) {
+            // Momentarily null during a monitor add/remove/change transition;
+            // the next 'monitors-changed' or notify::width/height retries.
+            return;
+        }
         const workArea = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
         const corner = this._settings.get_string('corner');
         const isRight = corner.endsWith('right');
@@ -164,6 +185,14 @@ export default class MonitorOverlayExtension extends Extension {
     }
 
     _tick() {
+        try {
+            this._sample();
+        } catch (error) {
+            console.warn(`MonitorOverlay: sample tick failed, will retry next tick: ${error}`);
+        }
+    }
+
+    _sample() {
         const cpuSnapshot = parseCpuSnapshot(this._readFile('/proc/stat').split('\n')[0]);
         if (this._prevCpu) {
             updateSparkline(this._rows.cpu, cpuPercentFromSnapshots(this._prevCpu, cpuSnapshot));
@@ -174,14 +203,17 @@ export default class MonitorOverlayExtension extends Extension {
         updateSparkline(this._rows.ram, memPercentFromMemInfo(meminfo));
 
         const netMap = parseNetDev(this._readFile('/proc/net/dev'));
+        const nowMicros = GLib.get_monotonic_time();
         if (this._prevNet) {
             const isPhysical = (name) => isPhysicalInterface(name, this._hasDevice(name));
             const delta = combinedThroughputBytes(this._prevNet, netMap, isPhysical);
-            const combinedBytesPerSec = delta.rxBytesDelta + delta.txBytesDelta;
+            const elapsedMicros = nowMicros - this._prevNetTimeMicros;
+            const combinedBytesPerSec = bytesPerSecond(delta.rxBytesDelta + delta.txBytesDelta, elapsedMicros);
             updateSparkline(this._rows.net, combinedBytesPerSec);
             this._rows.net.valueLabel.set_text(formatByteRate(combinedBytesPerSec));
         }
         this._prevNet = netMap;
+        this._prevNetTimeMicros = nowMicros;
 
         this._tickCount++;
         if (this._lastDiskPercent === undefined || this._tickCount % DISK_SAMPLE_INTERVAL_TICKS === 0) {

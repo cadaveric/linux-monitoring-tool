@@ -1,3 +1,10 @@
+export function bytesPerSecond(byteDelta, elapsedMicroseconds) {
+    if (elapsedMicroseconds <= 0) {
+        return 0;
+    }
+    return byteDelta / (elapsedMicroseconds / 1e6);
+}
+
 export function formatByteRate(bytesPerSec) {
     if (bytesPerSec < 1024) {
         return `${Math.round(bytesPerSec)} B/s`;

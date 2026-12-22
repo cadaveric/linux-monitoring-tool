@@ -24,5 +24,8 @@ export function parseMemInfo(procMeminfoText) {
 }
 
 export function memPercentFromMemInfo(meminfo) {
+    if (meminfo.totalKb === 0) {
+        return 0;
+    }
     return 100 * (1 - meminfo.availableKb / meminfo.totalKb);
 }

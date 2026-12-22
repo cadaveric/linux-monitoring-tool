@@ -13,4 +13,10 @@ assertEqual(meminfo.totalKb, 16384000, 'mem total');
 assertEqual(meminfo.availableKb, 4096000, 'mem available');
 assertClose(memPercentFromMemInfo(meminfo), 75, 0.01, 'mem percent used');
 
+assertEqual(cpuPercentFromSnapshots(prev, prev), 0, 'identical snapshots (zero elapsed ticks) do not divide by zero');
+
+const missingKeysMeminfo = parseMemInfo('SomeOtherKey: 123 kB\n');
+assertEqual(missingKeysMeminfo.totalKb, 0, 'missing MemTotal defaults to 0');
+assertEqual(memPercentFromMemInfo(missingKeysMeminfo), 0, 'zero mem total does not divide by zero or return NaN');
+
 print('All procStats tests passed');

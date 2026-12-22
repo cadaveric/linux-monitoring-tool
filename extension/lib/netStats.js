@@ -8,6 +8,9 @@ export function parseNetDev(procNetDevText) {
         const [rawName, rest] = line.split(':');
         const name = rawName.trim();
         const fields = rest.trim().split(/\s+/).map(Number);
+        if (fields.length < 9) {
+            continue;
+        }
         result.set(name, { rxBytes: fields[0], txBytes: fields[8] });
     }
     return result;
