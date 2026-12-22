@@ -25,7 +25,12 @@ export default class MonitorOverlayExtension extends Extension {
         this._lastDiskPercent = undefined;
         this._settings = this.getSettings();
 
-        Main.layoutManager.addChrome(actor, { affectsInputRegion: false, trackFullscreen: true });
+        // Click-through is achieved by leaving the actor tree non-reactive
+        // (its default), not by an addChrome() option: this Shell version's
+        // addChrome() only recognizes trackFullscreen/affectsStruts, and
+        // throws on an unrecognized parameter like the `affectsInputRegion`
+        // this code used to pass.
+        Main.layoutManager.addChrome(actor, { trackFullscreen: true });
         actor.connect('notify::width', () => this._positionWidget());
         actor.connect('notify::height', () => this._positionWidget());
 
