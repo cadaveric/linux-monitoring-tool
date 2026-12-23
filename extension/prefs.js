@@ -3,25 +3,12 @@ import Gtk from 'gi://Gtk';
 import Gio from 'gi://Gio';
 import { ExtensionPreferences } from 'resource:///org/gnome/shell/extensions/prefs.js';
 
-const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
-const CORNER_LABELS = ['Top right', 'Top left', 'Bottom right', 'Bottom left'];
-
 export default class MonitorOverlayPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         const page = new Adw.PreferencesPage();
         const group = new Adw.PreferencesGroup({ title: 'System Monitor Overlay' });
         page.add(group);
-
-        const cornerRow = new Adw.ComboRow({
-            title: 'Corner',
-            model: Gtk.StringList.new(CORNER_LABELS),
-            selected: Math.max(0, CORNERS.indexOf(settings.get_string('corner'))),
-        });
-        cornerRow.connect('notify::selected', () => {
-            settings.set_string('corner', CORNERS[cornerRow.selected]);
-        });
-        group.add(cornerRow);
 
         const opacityRow = new Adw.SpinRow({
             title: 'Opacity',

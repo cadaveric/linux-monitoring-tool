@@ -4,13 +4,14 @@ import Cairo from 'cairo';
 import { RingBuffer } from './ringBuffer.js';
 
 const SPARKLINE_CAPACITY = 60;
-const SPARKLINE_WIDTH = 48;
-const SPARKLINE_HEIGHT = 16;
+const SPARKLINE_WIDTH = 64;
+const SPARKLINE_HEIGHT = 20;
 
 export function buildMetricRow(label, { maxValue } = {}) {
     const actor = new St.BoxLayout({
         orientation: Clutter.Orientation.HORIZONTAL,
-        style_class: 'monitor-overlay-row',
+        style_class: 'monitor-overlay-card',
+        y_align: Clutter.ActorAlign.CENTER,
     });
 
     const labelWidget = new St.Label({
@@ -72,18 +73,29 @@ export function updateSparkline(row, newValue) {
 
 export function buildOverlayWidget() {
     const actor = new St.BoxLayout({
-        orientation: Clutter.Orientation.VERTICAL,
+        orientation: Clutter.Orientation.HORIZONTAL,
         style_class: 'monitor-overlay-box',
     });
+
+    const cardsRow = new St.BoxLayout({
+        orientation: Clutter.Orientation.HORIZONTAL,
+        style_class: 'monitor-overlay-cards',
+        x_expand: true,
+        x_align: Clutter.ActorAlign.CENTER,
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+
     const cpu = buildMetricRow('CPU', { maxValue: 100 });
     const ram = buildMetricRow('RAM', { maxValue: 100 });
     const disk = buildMetricRow('DISK', { maxValue: 100 });
     const net = buildMetricRow('NET');
 
-    actor.add_child(cpu.actor);
-    actor.add_child(ram.actor);
-    actor.add_child(disk.actor);
-    actor.add_child(net.actor);
+    cardsRow.add_child(cpu.actor);
+    cardsRow.add_child(ram.actor);
+    cardsRow.add_child(disk.actor);
+    cardsRow.add_child(net.actor);
+
+    actor.add_child(cardsRow);
 
     return { actor, rows: { cpu, ram, disk, net } };
 }

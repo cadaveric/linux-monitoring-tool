@@ -10,7 +10,6 @@ import { formatByteRate, bytesPerSecond } from './lib/rateFormatter.js';
 import { diskPercentFromSizes } from './lib/diskUsage.js';
 import { buildOverlayWidget, updateSparkline } from './lib/widget.js';
 
-const EDGE_MARGIN = 12;
 const DISK_SAMPLE_INTERVAL_TICKS = 5;
 
 export default class MonitorOverlayExtension extends Extension {
@@ -29,10 +28,9 @@ export default class MonitorOverlayExtension extends Extension {
         // (its default), not by an addChrome() option: this Shell version's
         // addChrome() only recognizes trackFullscreen/affectsStruts, and
         // throws on an unrecognized parameter like the `affectsInputRegion`
-        // this code used to pass.
-        Main.layoutManager.addChrome(actor, { trackFullscreen: true });
-        actor.connect('notify::width', () => this._positionWidget());
-        actor.connect('notify::height', () => this._positionWidget());
+        // this code used to pass. affectsStruts: true reserves real screen
+        // space for the bar, same as GNOME's own top panel.
+        Main.layoutManager.addChrome(actor, { trackFullscreen: true, affectsStruts: true });
 
         this._applyOpacity();
         this._applyRowVisibility();
@@ -123,20 +121,16 @@ export default class MonitorOverlayExtension extends Extension {
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor) {
             // Momentarily null during a monitor add/remove/change transition;
-            // the next 'monitors-changed' or notify::width/height retries.
+            // the next 'monitors-changed' retries.
             return;
         }
-        const workArea = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-        const corner = this._settings.get_string('corner');
-        const isRight = corner.endsWith('right');
-        const isBottom = corner.startsWith('bottom');
-        const x = isRight
-            ? workArea.x + workArea.width - this._actor.width - EDGE_MARGIN
-            : workArea.x + EDGE_MARGIN;
-        const y = isBottom
-            ? workArea.y + workArea.height - this._actor.height - EDGE_MARGIN
-            : workArea.y + EDGE_MARGIN;
-        this._actor.set_position(x, y);
+        // Anchored directly below GNOME's own top panel by Main.panel's own
+        // height, not by reading back the monitor's work area: this bar
+        // itself contributes a strut (affectsStruts: true), so reading the
+        // work area here would include that strut once Mutter recalculates
+        // it, pushing the bar further down on every subsequent reposition.
+        this._actor.set_position(monitor.x, monitor.y + Main.panel.height);
+        this._actor.width = monitor.width;
     }
 
     _applyOpacity() {
@@ -152,9 +146,6 @@ export default class MonitorOverlayExtension extends Extension {
 
     _onSettingChanged(key) {
         switch (key) {
-            case 'corner':
-                this._positionWidget();
-                break;
             case 'opacity':
                 this._applyOpacity();
                 break;
