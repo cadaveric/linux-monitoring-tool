@@ -61,35 +61,26 @@ redesign below, not a defect in the fix itself.
   below it"). Metrics are now pill-style cards centered in a horizontal
   row. Removed the now-meaningless `corner` preference.
 
+- Fixed the bar floating below a gap with desktop icons behind it. It was
+  offset by `Main.panel.height`, but Dash to Panel had moved the panel to
+  the bottom, and `LayoutManager._updateRegions()` creates no strut for a
+  full-width actor that doesn't touch a screen edge. The bar is now pinned
+  to the monitor's top edge. Limitation: it would cover a GNOME panel that
+  is still at the top.
+- Fixed labels being shortened ("C...", "RA..."): removed the fractional
+  `letter-spacing` and disabled ellipsizing.
+- Restyled: solid 32px bar without pills, percent units, and one color per
+  metric with filled sparklines on a faint track. Default opacity is 1.0.
+
 ### Handoff — outstanding work
 
-**This redesign has not been live-tested yet** — it needs the same
-one-time logout/login as any other `extension/*.js` edit (GNOME Shell
-caches the module after first import; editing files and re-running
-`enable`/`disable` does not pick up changes). After the next
-logout/login:
+Verified in an isolated headless GNOME Shell 51 (2944x1840 at 2x, with Dash
+to Panel at the bottom): the work area, a maximized window, and the desktop
+icons window all start at y=32, and no label is ellipsized. To repeat this
+without logging out, run `gnome-shell --headless --no-x11
+--virtual-monitor 2944x1840` under `dbus-run-session` with a separate HOME,
+XDG directories, and a short XDG_RUNTIME_DIR.
 
-1. `gnome-extensions enable monitor-overlay@ikatsarov.dev`, then
-   `gnome-extensions info monitor-overlay@ikatsarov.dev` — look for
-   `State: Active`, not `ERROR`.
-2. Confirm a full-width bar appears just below the real top panel,
-   reserving space (windows should start below it, not under it), with
-   all four metric cards rendering and updating.
-3. Confirm clicking through the bar still reaches whatever is visually
-   behind it (there's nothing behind it now that it's a real strut, but
-   confirm it doesn't intercept clicks on the real panel or anything
-   adjacent).
-4. Toggle `disable`/`enable` a few times and check `journalctl --user -b
-   | grep -i monitor-overlay` for no repeated warnings.
-5. Open a fullscreen window, the Activities overview, and lock the
-   screen — the bar should hide and reliably restore each time.
-6. `gnome-extensions prefs monitor-overlay@ikatsarov.dev` — opacity and
-   metric toggles should apply live.
-
-If `State: ERROR` appears, check `journalctl --user -b | grep -i
-monitor-overlay` for the stack trace and extract the real Shell source
-to check the exact API in question:
-`gresource extract /usr/lib/gnome-shell/libshell-51.so <path>` — this
-has already caught two real API mismatches (`St.BoxLayout`'s
-`vertical` property, and `addChrome()`'s `affectsInputRegion`) that no
-static check found.
+Still to check in the real session after a logout/login: hiding and
+restoring around fullscreen, the overview, and the lock screen; live
+preference changes.

@@ -1,30 +1,29 @@
 .monitor-overlay-box {
-    background-color: rgba(18, 18, 20, 0.94);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 6px 0;
+    background-color: #1c1c20;
+    height: 32px;
 }
 
-.monitor-overlay-cards {
-    spacing: 28px;
+.monitor-overlay-metrics {
+    spacing: 56px;
 }
 
-.monitor-overlay-card {
+.monitor-overlay-metric {
     spacing: 10px;
-    background-color: rgba(255, 255, 255, 0.06);
-    border-radius: 16px;
-    padding: 6px 16px;
 }
 
 .monitor-overlay-label {
     font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    color: #a9b4c0;
+    font-weight: bold;
+    color: #a4a4ae;
 }
 
 .monitor-overlay-value {
     font-size: 13px;
-    color: #9fd9ff;
     font-weight: bold;
-    min-width: 64px;
+    color: #ffffff;
+    min-width: 40px;
+}
+
+.monitor-overlay-value-rate {
+    min-width: 80px;
 }

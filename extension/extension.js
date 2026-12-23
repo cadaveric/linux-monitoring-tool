@@ -124,12 +124,9 @@ export default class MonitorOverlayExtension extends Extension {
             // the next 'monitors-changed' retries.
             return;
         }
-        // Anchored directly below GNOME's own top panel by Main.panel's own
-        // height, not by reading back the monitor's work area: this bar
-        // itself contributes a strut (affectsStruts: true), so reading the
-        // work area here would include that strut once Mutter recalculates
-        // it, pushing the bar further down on every subsequent reposition.
-        this._actor.set_position(monitor.x, monitor.y + Main.panel.height);
+        // Must touch the monitor's top edge: LayoutManager._updateRegions()
+        // silently creates no strut for a full-width actor that doesn't.
+        this._actor.set_position(monitor.x, monitor.y);
         this._actor.width = monitor.width;
     }
 
@@ -205,8 +202,7 @@ export default class MonitorOverlayExtension extends Extension {
             const delta = combinedThroughputBytes(this._prevNet, netMap, isPhysical);
             const elapsedMicros = nowMicros - this._prevNetTimeMicros;
             const combinedBytesPerSec = bytesPerSecond(delta.rxBytesDelta + delta.txBytesDelta, elapsedMicros);
-            updateSparkline(this._rows.net, combinedBytesPerSec);
-            this._rows.net.valueLabel.set_text(formatByteRate(combinedBytesPerSec));
+            updateSparkline(this._rows.net, combinedBytesPerSec, formatByteRate(combinedBytesPerSec));
         }
         this._prevNet = netMap;
         this._prevNetTimeMicros = nowMicros;
