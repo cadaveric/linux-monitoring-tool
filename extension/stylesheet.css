@@ -3,11 +3,11 @@
 }
 
 .monitor-overlay-metrics {
-    spacing: 24px;
+    spacing: 8px;
 }
 
 .monitor-overlay-metric {
-    padding: 0 16px;
+    padding: 0 12px;
     border-radius: 6px;
 }
 
@@ -38,6 +38,14 @@
 
 .monitor-overlay-value-rate {
     min-width: 80px;
+}
+
+.monitor-overlay-value-fan {
+    min-width: 72px;
+}
+
+.monitor-overlay-value-alert {
+    color: #ff7b72;
 }
 
 .popup-menu-content.monitor-overlay-menu {

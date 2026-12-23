@@ -27,5 +27,20 @@
       <summary>Show network</summary>
       <description>Whether to show the network row.</description>
     </key>
+    <key name="show-gpu" type="b">
+      <default>true</default>
+      <summary>Show GPU</summary>
+      <description>Whether to show GPU. Has no effect if the hardware isn't available.</description>
+    </key>
+    <key name="show-fan" type="b">
+      <default>true</default>
+      <summary>Show fan speed</summary>
+      <description>Whether to show fan speed. Has no effect if the hardware isn't available.</description>
+    </key>
+    <key name="show-battery" type="b">
+      <default>true</default>
+      <summary>Show battery</summary>
+      <description>Whether to show battery. Has no effect if the hardware isn't available.</description>
+    </key>
   </schema>
 </schemalist>

@@ -7,15 +7,23 @@ import { parseNetDev, combinedThroughputBytes } from './lib/netStats.js';
 import { isPhysicalInterface } from './lib/netFilter.js';
 import { formatByteRate, bytesPerSecond } from './lib/rateFormatter.js';
 import { diskPercentFromSizes } from './lib/diskUsage.js';
+import { parseBattery } from './lib/batteryStats.js';
 import { Details } from './lib/details.js';
 import { hasDevice, readFile, readFilesystem } from './lib/files.js';
-import { buildOverlayWidget, updateSparkline } from './lib/widget.js';
+import { findSensors, readSensor } from './lib/sensors.js';
+import { buildOverlayWidget, setAlert, updateSparkline } from './lib/widget.js';
 
 const DISK_SAMPLE_INTERVAL_TICKS = 5;
 
+const ALERT_CPU_MILLIDEGREES = 95000;
+const ALERT_RAM_PERCENT = 90;
+const ALERT_DISK_PERCENT = 90;
+const ALERT_BATTERY_PERCENT = 15;
+
 export default class MonitorOverlayExtension extends Extension {
     enable() {
-        const { actor, rows } = buildOverlayWidget();
+        this._sensors = findSensors();
+        const { actor, rows } = buildOverlayWidget(this._sensors);
         this._actor = actor;
         this._rows = rows;
         this._tickCount = 0;
@@ -27,7 +35,7 @@ export default class MonitorOverlayExtension extends Extension {
 
         Main.layoutManager.addChrome(actor, { trackFullscreen: true, affectsStruts: true });
 
-        this._details = new Details(actor, rows, () => this.openPreferences());
+        this._details = new Details(actor, rows, this._sensors, () => this.openPreferences());
 
         this._applyTransparency();
         this._applyRowVisibility();
@@ -143,29 +151,18 @@ export default class MonitorOverlayExtension extends Extension {
     }
 
     _applyRowVisibility() {
-        this._rows.cpu.actor.visible = this._settings.get_boolean('show-cpu');
-        this._rows.ram.actor.visible = this._settings.get_boolean('show-ram');
-        this._rows.disk.actor.visible = this._settings.get_boolean('show-disk');
-        this._rows.net.actor.visible = this._settings.get_boolean('show-net');
+        const { fans, gpu, battery } = this._sensors;
+        const isAvailable = { gpu: gpu !== null, fan: fans.length > 0, battery: battery !== null };
+        for (const [key, { actor }] of Object.entries(this._rows)) {
+            actor.visible = (isAvailable[key] ?? true) && this._settings.get_boolean(`show-${key}`);
+        }
     }
 
     _onSettingChanged(key) {
-        switch (key) {
-            case 'transparency':
-                this._applyTransparency();
-                break;
-            case 'show-cpu':
-                this._rows.cpu.actor.visible = this._settings.get_boolean('show-cpu');
-                break;
-            case 'show-ram':
-                this._rows.ram.actor.visible = this._settings.get_boolean('show-ram');
-                break;
-            case 'show-disk':
-                this._rows.disk.actor.visible = this._settings.get_boolean('show-disk');
-                break;
-            case 'show-net':
-                this._rows.net.actor.visible = this._settings.get_boolean('show-net');
-                break;
+        if (key === 'transparency') {
+            this._applyTransparency();
+        } else {
+            this._applyRowVisibility();
         }
     }
 
@@ -189,9 +186,13 @@ export default class MonitorOverlayExtension extends Extension {
             updateSparkline(this._rows.cpu, cpuPercent);
         }
         this._prevCpu = cpuSnapshot;
+        const cpuTemperature = this._sensors.cpuTemperature ? readSensor(this._sensors.cpuTemperature) : null;
+        setAlert(this._rows.cpu, cpuTemperature >= ALERT_CPU_MILLIDEGREES);
 
         const meminfoText = readFile('/proc/meminfo');
-        updateSparkline(this._rows.ram, memPercentFromMemInfo(parseMemInfo(meminfoText)));
+        const ramPercent = memPercentFromMemInfo(parseMemInfo(meminfoText));
+        updateSparkline(this._rows.ram, ramPercent);
+        setAlert(this._rows.ram, ramPercent >= ALERT_RAM_PERCENT);
 
         const netMap = parseNetDev(readFile('/proc/net/dev'));
         const nowMicros = GLib.get_monotonic_time();
@@ -214,7 +215,27 @@ export default class MonitorOverlayExtension extends Extension {
             this._lastDiskPercent = diskPercentFromSizes(used + free, free);
         }
         updateSparkline(this._rows.disk, this._lastDiskPercent);
+        setAlert(this._rows.disk, this._lastDiskPercent >= ALERT_DISK_PERCENT);
 
-        this._details.update({ statText, cpuPercent, meminfoText, netMap, isPhysical, rxPerSecond, txPerSecond });
+        const gpuPercent = this._sensors.gpu ? readSensor(this._sensors.gpu.busy) : null;
+        if (gpuPercent !== null) {
+            updateSparkline(this._rows.gpu, gpuPercent);
+        }
+
+        const fanSpeeds = this._sensors.fans.map(readSensor);
+        if (fanSpeeds.some((rpm) => rpm !== null)) {
+            const fastest = Math.max(...fanSpeeds);
+            updateSparkline(this._rows.fan, fastest, `${fastest} RPM`);
+        }
+
+        const battery = this._sensors.battery ? parseBattery(readFile(`${this._sensors.battery}/uevent`)) : null;
+        if (battery) {
+            updateSparkline(this._rows.battery, battery.watts, `${battery.percent}%`);
+            setAlert(this._rows.battery, battery.status === 'Discharging' && battery.percent <= ALERT_BATTERY_PERCENT);
+        }
+
+        this._details.update({
+            statText, cpuPercent, cpuTemperature, meminfoText, netMap, isPhysical, rxPerSecond, txPerSecond, gpuPercent, fanSpeeds, battery,
+        });
     }
 }

@@ -17,7 +17,7 @@ function buildLine(name = '') {
 }
 
 export class DetailsMenu {
-    constructor({ row, title, stats, listTitle, showCores = false, onOpen, openPreferences }) {
+    constructor({ row, title, stats, listTitle = null, showCores = false, onOpen, openPreferences }) {
         this.menu = new PopupMenu.PopupMenu(row.actor, 0.5, St.Side.TOP);
         this.menu.box.add_style_class_name('monitor-overlay-menu');
         this.menu.actor.hide();
@@ -54,10 +54,12 @@ export class DetailsMenu {
             content.add_child(this._stats[key].actor);
         }
 
-        content.add_child(new St.Label({ text: listTitle, style_class: 'monitor-overlay-heading' }));
-        this._list = Array.from({ length: LIST_LENGTH }, () => buildLine());
-        this._list.forEach((line) => content.add_child(line.actor));
-        this.setList([{ name: 'Measuring…', value: '' }]);
+        if (listTitle) {
+            content.add_child(new St.Label({ text: listTitle, style_class: 'monitor-overlay-heading' }));
+            this._list = Array.from({ length: LIST_LENGTH }, () => buildLine());
+            this._list.forEach((line) => content.add_child(line.actor));
+            this.setList([{ name: 'Measuring…', value: '' }]);
+        }
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this.menu.addAction('Bar settings…', openPreferences);

@@ -85,6 +85,16 @@ redesign below, not a defect in the fix itself.
 - Disk usage now matches `df` (blocks reserved for root no longer count as
   used).
 
+- Added GPU, fan and battery metrics with details panels, found at startup
+  in sysfs (`lib/sensors.js`) and hidden when the hardware isn't there. GPU
+  load is AMD-only for now. On integrated GPUs the power sensor covers the
+  whole chip.
+- NVMe temperatures take about 30 ms to read, so they are read only in a
+  subprocess, never in the Shell.
+- Values turn red for a hot CPU, nearly full RAM or disk, or a low battery.
+- Tightened spacing so that all seven metrics fit in 1333 logical pixels.
+  Narrower screens need some metrics turned off.
+
 ### Handoff — outstanding work
 
 Verified in an isolated headless GNOME Shell 51 (2944x1840 at 2x, with Dash
@@ -94,8 +104,8 @@ without logging out, run `gnome-shell --headless --no-x11
 --virtual-monitor 2944x1840` under `dbus-run-session` with a separate HOME,
 XDG directories, and a short XDG_RUNTIME_DIR.
 
-Also verified there with simulated clicks: opening and closing all four
-panels, the settings window and slider, hiding and restoring around the
+Also verified there with simulated clicks: opening and closing every
+panel, the settings window and slider, hiding and restoring around the
 overview and fullscreen, and repeated disable/enable.
 
 Still to check in the real session after a logout/login: that the smudged

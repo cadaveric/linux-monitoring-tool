@@ -27,9 +27,12 @@ export default class MonitorOverlayPreferences extends ExtensionPreferences {
 
         const metricRows = [
             ['show-cpu', 'Show CPU'],
+            ['show-gpu', 'Show GPU'],
             ['show-ram', 'Show RAM'],
             ['show-disk', 'Show disk'],
             ['show-net', 'Show network'],
+            ['show-fan', 'Show fan speed'],
+            ['show-battery', 'Show battery'],
         ];
         for (const [key, title] of metricRows) {
             const row = new Adw.SwitchRow({ title });
