@@ -58,7 +58,7 @@ export class BarMenu {
         this._slider.value = this._settings.get_int('transparency') / 100;
         this._switches.forEach((item, key) => item.setToggleState(this._settings.get_boolean(`show-${key}`)));
         const [, barY] = this._barActor.get_transformed_position();
-        Main.layoutManager.setDummyCursorGeometry(x, barY + this._barActor.height, 0, 0);
+        Main.layoutManager.setDummyCursorGeometry(x, barY, 0, this._barActor.height);
         this._menu.open();
     }
 }

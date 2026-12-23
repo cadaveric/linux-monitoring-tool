@@ -87,6 +87,14 @@
       <default>15</default>
       <summary>Battery charge in percent that turns the value red while discharging</summary>
     </key>
+    <key name="position" type="s">
+      <choices>
+        <choice value="top"/>
+        <choice value="bottom"/>
+      </choices>
+      <default>'top'</default>
+      <summary>Screen edge of the bar</summary>
+    </key>
     <key name="alignment" type="s">
       <choices>
         <choice value="left"/>

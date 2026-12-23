@@ -13,10 +13,11 @@ Click a metric for details, or right-click the bar to change it:
   <img src="docs/images/bar-menu.png" width="270" alt="Right-click menu with a transparency slider and a switch for each metric">
 </p>
 
-- A slim bar across the top edge of the primary monitor. It reserves its
-  space, so windows and desktop icons start below it.
-- Requires the top edge to be free: GNOME's own panel must be elsewhere
-  (e.g. moved to the bottom with Dash to Panel), or the bar will cover it.
+- A slim bar at the top or bottom of the primary monitor. It reserves its
+  space, so windows and desktop icons don't go under it.
+- Sits next to GNOME's panel, Dash to Panel or a dock if one is on the same
+  edge, and moves when they do. An auto-hiding Dash to Panel on the same edge
+  slides over the bar.
 - Auto-hides during fullscreen apps, the Activities overview, and the lock
   screen.
 - Click a metric for details: per-core load, temperature and top processes

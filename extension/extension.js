@@ -1,6 +1,7 @@
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 
 import { parseCpuSnapshot, cpuPercentFromSnapshots, parseMemInfo, memPercentFromMemInfo } from './lib/procStats.js';
 import { parseNetDev, combinedThroughputBytes } from './lib/netStats.js';
@@ -13,6 +14,7 @@ import { BarMenu } from './lib/barMenu.js';
 import { Details } from './lib/details.js';
 import { hasDevice, readFile, readFilesystem } from './lib/files.js';
 import { METRICS, completeOrder, parseHexColor } from './lib/metrics.js';
+import { placeBar } from './lib/placement.js';
 import { findSensors, readSensor } from './lib/sensors.js';
 import { applyAppearance, buildOverlayWidget, setAlert, updateSparkline } from './lib/widget.js';
 
@@ -34,7 +36,12 @@ export default class MonitorOverlayExtension extends Extension {
         this._lastDiskPercent = undefined;
         this._settings = this.getSettings();
 
-        Main.layoutManager.addChrome(actor, { trackFullscreen: true, affectsStruts: true });
+        // The Shell reserves space only for actors that touch a screen edge. The
+        // bar may sit next to a panel instead, so an invisible actor reaching
+        // from the edge to the bar's far side reserves the space for both.
+        this._strut = new St.Widget({ reactive: false });
+        Main.layoutManager.addChrome(this._strut, { affectsStruts: true });
+        Main.layoutManager.addChrome(actor, { trackFullscreen: true });
 
         this._details = new Details(actor, rows, this._sensors, this._settings);
         this._barMenu = new BarMenu(actor, this._settings, this._availableMetrics(), () => this.openPreferences());
@@ -47,10 +54,15 @@ export default class MonitorOverlayExtension extends Extension {
 
         this._startTimer();
 
+        // On logout the Shell destroys its actors without disabling extensions.
+        actor.connect('destroy', () => this._stopTimer());
+
         this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => {
             this._positionWidget();
             this._applyAppearance();
         });
+
+        this._workareasChangedId = global.display.connect('workareas-changed', () => this._positionWidget());
 
         this._isLocked = false;
         // Hidden state is expressed as opacity, not `actor.visible`:
@@ -81,13 +93,14 @@ export default class MonitorOverlayExtension extends Extension {
     }
 
     disable() {
-        if (this._timeoutId) {
-            GLib.source_remove(this._timeoutId);
-            this._timeoutId = null;
-        }
+        this._stopTimer();
         if (this._monitorsChangedId) {
             Main.layoutManager.disconnect(this._monitorsChangedId);
             this._monitorsChangedId = null;
+        }
+        if (this._workareasChangedId) {
+            global.display.disconnect(this._workareasChangedId);
+            this._workareasChangedId = null;
         }
         if (this._overviewShowId) {
             Main.overview.disconnect(this._overviewShowId);
@@ -115,6 +128,11 @@ export default class MonitorOverlayExtension extends Extension {
             this._actor.destroy();
             this._actor = null;
         }
+        if (this._strut) {
+            Main.layoutManager.removeChrome(this._strut);
+            this._strut.destroy();
+            this._strut = null;
+        }
         this._widget = null;
         this._rows = null;
         this._prevCpu = null;
@@ -136,10 +154,29 @@ export default class MonitorOverlayExtension extends Extension {
             // the next 'monitors-changed' retries.
             return;
         }
-        // Must touch the monitor's top edge: LayoutManager._updateRegions()
-        // silently creates no strut for a full-width actor that doesn't.
-        this._actor.set_position(monitor.x, monitor.y);
+        const reserved = Main.layoutManager._trackedActors
+            .filter(({ actor, affectsStruts }) => affectsStruts && actor !== this._strut)
+            .map(({ actor }) => {
+                const [x, y] = actor.get_transformed_position();
+                const [width, height] = actor.get_transformed_size();
+                return { x, y, width, height };
+            });
+        // Dash to Dock publishes where its dock appears when it auto-hides, and
+        // so reserves no space itself. It would otherwise cover the bar.
+        const dock = Main.layoutManager.dashToDockStruts?.monitors[Main.layoutManager.primaryIndex];
+        if (dock) {
+            reserved.push(dock);
+        }
+        const { barY, strutY, strutHeight } = placeBar({
+            monitor,
+            position: this._settings.get_string('position'),
+            barHeight: this._actor.get_preferred_height(-1)[1],
+            reserved,
+        });
+        this._actor.set_position(monitor.x, barY);
         this._actor.width = monitor.width;
+        this._strut.set_position(monitor.x, strutY);
+        this._strut.set_size(monitor.width, strutHeight);
     }
 
     _setHidden(hidden) {
@@ -179,10 +216,15 @@ export default class MonitorOverlayExtension extends Extension {
         }, Main.layoutManager.primaryMonitor?.width ?? Infinity);
     }
 
-    _startTimer() {
+    _stopTimer() {
         if (this._timeoutId) {
             GLib.source_remove(this._timeoutId);
+            this._timeoutId = null;
         }
+    }
+
+    _startTimer() {
+        this._stopTimer();
         this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, this._settings.get_int('update-interval'), () => {
             this._tick();
             return GLib.SOURCE_CONTINUE;
@@ -194,11 +236,15 @@ export default class MonitorOverlayExtension extends Extension {
             this._startTimer();
         } else {
             this._applyAppearance();
+            this._positionWidget();
         }
     }
 
     _tick() {
         try {
+            // A panel can appear or go while the bar's own reserved space hides
+            // the change, in which case 'workareas-changed' is not emitted.
+            this._positionWidget();
             this._sample();
             // At fractional positions a label's own redraw area can miss the
             // top pixel row of its digits, leaving traces of the old value.

@@ -65,8 +65,7 @@ redesign below, not a defect in the fix itself.
   offset by `Main.panel.height`, but Dash to Panel had moved the panel to
   the bottom, and `LayoutManager._updateRegions()` creates no strut for a
   full-width actor that doesn't touch a screen edge. The bar is now pinned
-  to the monitor's top edge. Limitation: it would cover a GNOME panel that
-  is still at the top.
+  to the monitor's top edge.
 - Fixed labels being shortened ("C...", "RA..."): removed the fractional
   `letter-spacing` and disabled ellipsizing.
 - Restyled: solid 32px bar without pills, percent units, and one color per
@@ -111,6 +110,13 @@ redesign below, not a defect in the fix itself.
 - `shell-version` now starts at 49, where `Clutter.ClickGesture` appeared.
   Older versions were listed before, but had never been tested.
 
+- The bar no longer covers GNOME's top panel. It finds the panels and docks
+  that reserve space on its edge (`lib/placement.js`) and sits next to them.
+  An invisible actor reserves the space for both. For an auto-hiding
+  Dash to Dock or Ubuntu Dock it uses the size that the dock publishes.
+- The update timer now stops on logout, which used to log warnings.
+- Added a Top/Bottom position setting.
+
 ### Handoff — outstanding work
 
 Verified in an isolated headless GNOME Shell 51 (2944x1840 at 2x, with Dash
@@ -123,6 +129,11 @@ XDG directories, and a short XDG_RUNTIME_DIR.
 Also verified there with simulated clicks: opening and closing every
 panel, the settings window and slider, hiding and restoring around the
 overview and fullscreen, and repeated disable/enable.
+
+Bar placement was verified at the top and bottom with: plain GNOME, Ubuntu's
+default left dock, a fixed and an auto-hiding bottom dock, Dash to Panel at
+the bottom and at the top, and Dash to Panel turned on and off while running.
+An auto-hiding Dash to Panel was not tested.
 
 Still to check in the real session after a logout/login: that the smudged
 digits are gone (screenshots repaint everything, so they can't show it), and

@@ -120,6 +120,7 @@ export default class MonitorOverlayPreferences extends ExtensionPreferences {
 
         const appearance = new Adw.PreferencesPage({ title: 'Appearance', icon_name: 'applications-graphics-symbolic' });
         const bar = new Adw.PreferencesGroup({ title: 'Bar' });
+        addChoice(bar, settings, 'position', 'Position', { top: 'Top', bottom: 'Bottom' });
         addSlider(bar, settings, 'transparency', { title: 'Transparency', subtitle: 'Text and graphs stay solid', upper: 100, unit: '%' });
         const backgroundRow = new Adw.ActionRow({ title: 'Background color' });
         backgroundRow.add_suffix(buildColorButton(settings, 'background-color', 'Background color'));
