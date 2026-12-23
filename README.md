@@ -22,6 +22,10 @@ Click a metric for details, or right-click the bar to change it:
   screen.
 - Click a metric for details: per-core load, temperature and top processes
   for the CPU, and similar panels for the rest.
+- The network panel shows your public IP, private IPs, and the addresses of
+  Docker, VPNs and other virtual networks. To find the public IP it asks
+  [api.ipify.org](https://www.ipify.org) each time you open the panel. You can
+  turn this off in the settings; the extension makes no other requests.
 - Right-click the bar to change its transparency, switch metrics on or off,
   or open the settings.
 - DISK shows read plus write speed; space used is in its panel.

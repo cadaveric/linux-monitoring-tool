@@ -1,18 +1,21 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Soup from 'gi://Soup';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import { DetailsMenu } from './detailsMenu.js';
 import { parseMounts } from './diskStats.js';
 import { diskPercentFromSizes } from './diskUsage.js';
 import { GPU_SCAN_COMMAND, parseGpuName, parseGpuScan, topByGpu } from './gpuStats.js';
-import { readFile, readFilesystem } from './files.js';
+import { hasDevice, readFile, readFilesystem } from './files.js';
+import { groupAddresses, isPhysicalInterface } from './netFilter.js';
 import { SCAN_COMMAND, parseProcessScan, topByCpu, topByMemory } from './processStats.js';
 import { cpuPercentFromSnapshots, parseCoreSnapshots, parseCpuInfo, parseMemDetails } from './procStats.js';
 import { formatBitRate, formatByteRate, formatBytes, formatDuration, formatTemperature } from './rateFormatter.js';
 import { readSensor } from './sensors.js';
 
 const LIST_LENGTH = 5;
+const PUBLIC_IP_URL = 'https://api.ipify.org';
 const optional = (value, format) => (value === null ? null : format(value));
 
 export class Details {
@@ -20,6 +23,7 @@ export class Details {
         this._cancellable = new Gio.Cancellable();
         this._sensors = sensors;
         this._settings = settings;
+        this._http = new Soup.Session({ timeout: 5 });
         this._scanPending = false;
         this._sample = null;
         this._formatTemperature = (millidegrees) => formatTemperature(millidegrees, settings.get_string('temperature-unit'));
@@ -28,7 +32,7 @@ export class Details {
             row: rows.cpu,
             title: 'Processor',
             stats: [['usage', 'Usage'], ['speed', 'Average speed'], ['temperature', 'Temperature'], ['load', 'Load average'], ['uptime', 'Uptime']],
-            listTitle: 'Top processes',
+            lists: ['Top processes'],
             showCores: true,
             onOpen: () => {
                 this._prevCores = null;
@@ -40,7 +44,7 @@ export class Details {
             row: rows.gpu,
             title: 'Graphics',
             stats: [['usage', 'Usage'], ['clock', 'Clock speed'], ['temperature', 'Temperature'], ['power', 'Whole chip power'], ['memory', 'Dedicated memory']],
-            listTitle: 'Top processes',
+            lists: ['Top processes'],
             onOpen: () => {
                 this._prevGpuScan = null;
                 this._showGpuName();
@@ -51,23 +55,24 @@ export class Details {
             row: rows.ram,
             title: 'Memory',
             stats: [['used', 'In use'], ['available', 'Available'], ['cached', 'Cached'], ['swap', 'Swap']],
-            listTitle: 'Top processes',
+            lists: ['Top processes'],
             onOpen: () => this.update(),
         });
         this._disk = new DetailsMenu({
             row: rows.disk,
             title: 'Disk',
             stats: [['read', 'Read'], ['write', 'Write']],
-            listTitle: 'Space used',
+            lists: ['Space used'],
             onOpen: () => this.update(),
         });
         this._net = new DetailsMenu({
             row: rows.net,
             title: 'Network',
-            stats: [['down', 'Download'], ['up', 'Upload'], ['received', 'Received since startup'], ['sent', 'Sent since startup']],
-            listTitle: 'Connections',
+            stats: [['down', 'Download'], ['up', 'Upload'], ['received', 'Received since startup'], ['sent', 'Sent since startup'], ['publicIp', 'Public IP']],
+            lists: ['Private IPs', 'Apps and virtual networks'],
             onOpen: () => {
-                this._showConnections();
+                this._showAddresses();
+                this._showPublicIp();
                 this.update();
             },
         });
@@ -76,7 +81,7 @@ export class Details {
             row: rows.fan,
             title: 'Cooling',
             stats: [...sensors.fans.map((path, i) => [path, `Fan ${i + 1}`]), ['mode', 'Power mode']],
-            listTitle: 'Temperatures',
+            lists: ['Temperatures'],
             onOpen: () => this.update(),
         });
         this._fan.setSubtitle('Fastest fan');
@@ -262,14 +267,45 @@ export class Details {
         });
     }
 
-    _showConnections() {
+    _showAddresses() {
         this._run(['ip', '-j', '-4', 'addr'], (text) => {
-            const connections = JSON.parse(text)
-                .filter(({ ifname, addr_info: addresses }) => ifname !== 'lo' && addresses?.length > 0)
-                .slice(0, LIST_LENGTH)
-                .map(({ ifname, addr_info: addresses }) => ({ name: ifname, value: addresses[0].local }));
-            this._net.setList(connections.length > 0 ? connections : [{ name: 'Not connected', value: '' }]);
+            const isPhysical = (name) => isPhysicalInterface(name, hasDevice('net', name));
+            const { local, virtual } = groupAddresses(JSON.parse(text), isPhysical, LIST_LENGTH);
+            this._net.setList(local.length > 0 ? local : [{ name: 'Not connected', value: '' }]);
+            this._net.setList(virtual, 1);
         });
+    }
+
+    // Only an outside server can tell the public address, so it is asked only
+    // when the panel opens and the user hasn't turned this off.
+    async _showPublicIp() {
+        if (!this._settings.get_boolean('show-public-ip')) {
+            this._net.setStats({ publicIp: null });
+            return;
+        }
+        this._net.setStats({ publicIp: 'Checking…' });
+        let publicIp = 'Unavailable';
+        try {
+            const message = Soup.Message.new('GET', PUBLIC_IP_URL);
+            const body = await new Promise((resolve, reject) => {
+                this._http.send_and_read_async(message, GLib.PRIORITY_DEFAULT, this._cancellable, (session, result) => {
+                    try {
+                        resolve(session.send_and_read_finish(result));
+                    } catch (error) {
+                        reject(error);
+                    }
+                });
+            });
+            const text = new TextDecoder().decode(body.toArray()).trim();
+            if (message.status_code === Soup.Status.OK && Gio.InetAddress.new_from_string(text)) {
+                publicIp = text;
+            }
+        } catch {
+            // Being offline is normal, and shown as unavailable.
+        }
+        if (!this._cancellable.is_cancelled()) {
+            this._net.setStats({ publicIp });
+        }
     }
 
     _scan(command, onResult) {

@@ -17,7 +17,7 @@ function buildLine(name = '') {
 }
 
 export class DetailsMenu {
-    constructor({ row, title, stats, listTitle = null, showCores = false, onOpen }) {
+    constructor({ row, title, stats, lists = [], showCores = false, onOpen }) {
         this.menu = new PopupMenu.PopupMenu(row.actor, 0.5, St.Side.TOP);
         this.menu.box.add_style_class_name('monitor-overlay-menu');
         this.menu.actor.hide();
@@ -55,12 +55,14 @@ export class DetailsMenu {
             content.add_child(this._stats[key].actor);
         }
 
-        if (listTitle) {
-            content.add_child(new St.Label({ text: listTitle, style_class: 'monitor-overlay-heading' }));
-            this._list = Array.from({ length: LIST_LENGTH }, () => buildLine());
-            this._list.forEach((line) => content.add_child(line.actor));
-            this.setList([{ name: 'Measuring…', value: '' }]);
-        }
+        this._lists = lists.map((listTitle) => {
+            const heading = new St.Label({ text: listTitle, style_class: 'monitor-overlay-heading' });
+            content.add_child(heading);
+            const lines = Array.from({ length: LIST_LENGTH }, () => buildLine());
+            lines.forEach((line) => content.add_child(line.actor));
+            return { heading, lines };
+        });
+        this._lists.forEach((_list, i) => this.setList([{ name: 'Measuring…', value: '' }], i));
 
         this.menu.connect('open-state-changed', (_menu, isOpen) => {
             if (isOpen) {
@@ -86,8 +88,10 @@ export class DetailsMenu {
         }
     }
 
-    setList(items) {
-        this._list.forEach((line, i) => {
+    setList(items, index = 0) {
+        const { heading, lines } = this._lists[index];
+        heading.visible = items.length > 0;
+        lines.forEach((line, i) => {
             line.actor.visible = i < items.length;
             line.nameLabel.text = items[i]?.name ?? '';
             line.valueLabel.text = items[i]?.value ?? '';

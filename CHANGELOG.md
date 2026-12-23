@@ -116,6 +116,10 @@ redesign below, not a defect in the fix itself.
   Dash to Dock or Ubuntu Dock it uses the size that the dock publishes.
 - The update timer now stops on logout, which used to log warnings.
 - Added a Top/Bottom position setting.
+- The network panel shows the public IP, and lists private addresses apart from
+  those of Docker, VPNs and other virtual networks (IPv4 only). The public IP
+  comes from `api.ipify.org`, asked only when the panel opens. The new
+  `show-public-ip` setting (on by default) turns that off.
 
 ### Handoff — outstanding work
 

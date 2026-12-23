@@ -87,6 +87,10 @@
       <default>15</default>
       <summary>Battery charge in percent that turns the value red while discharging</summary>
     </key>
+    <key name="show-public-ip" type="b">
+      <default>true</default>
+      <summary>Look up the public IP address when the network panel opens</summary>
+    </key>
     <key name="position" type="s">
       <choices>
         <choice value="top"/>

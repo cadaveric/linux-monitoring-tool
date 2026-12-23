@@ -147,6 +147,7 @@ export default class MonitorOverlayPreferences extends ExtensionPreferences {
         addNumber(general, settings, 'update-interval', { title: 'Update every', subtitle: 'Seconds. Longer uses less battery.', lower: 1, upper: 10 });
         addChoice(general, settings, 'temperature-unit', 'Temperature', { celsius: 'Celsius (°C)', fahrenheit: 'Fahrenheit (°F)' });
         addChoice(general, settings, 'network-unit', 'Network speed', { bytes: 'Bytes (MB/s)', bits: 'Bits (Mbps)' });
+        addSwitch(general, settings, 'show-public-ip', 'Show public IP', 'Asks api.ipify.org each time you open the network panel');
         behavior.add(general);
 
         const warnings = new Adw.PreferencesGroup({ title: 'Warnings', description: 'A value turns red when it reaches its limit' });
