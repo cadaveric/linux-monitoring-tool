@@ -1,7 +1,7 @@
 {
   "uuid": "monitor-overlay@ikatsarov.dev",
   "name": "System Monitor Overlay",
-  "description": "Always-visible, click-through CPU/RAM/disk/network overlay",
+  "description": "Always-visible CPU, RAM, disk and network bar with details on click",
   "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
   "url": "",
   "settings-schema": "org.gnome.shell.extensions.monitor-overlay"

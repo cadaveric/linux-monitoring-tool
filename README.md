@@ -1,8 +1,7 @@
 # System Monitor Overlay
 
-An always-visible, click-through GNOME Shell overlay showing live CPU, RAM,
-disk, and network stats with sparklines — similar in spirit to a Windows
-PowerToys widget, built natively for GNOME on Wayland.
+An always-visible GNOME Shell bar showing live CPU, RAM, disk, and network
+stats with sparklines — similar in spirit to a Windows PowerToys widget, built natively for GNOME on Wayland.
 
 - A slim bar across the top edge of the primary monitor. It reserves its
   space, so windows and desktop icons start below it.
@@ -10,7 +9,10 @@ PowerToys widget, built natively for GNOME on Wayland.
   (e.g. moved to the bottom with Dash to Panel), or the bar will cover it.
 - Auto-hides during fullscreen apps, the Activities overview, and the lock
   screen.
-- Opacity and which metrics are shown are configurable live,
+- Click a metric for details: per-core load, temperature and top processes
+  for the CPU, and similar panels for memory, disk and network. Empty parts
+  of the bar let clicks through.
+- Background transparency and which metrics are shown are configurable live,
   without restarting the extension.
 
 ## Install
@@ -45,7 +47,8 @@ simple re-enable.
 gnome-extensions prefs monitor-overlay@ikatsarov.dev
 ```
 
-Change the opacity and which of CPU/RAM/disk/network are shown.
+Or click any metric and choose "Bar settings…". Set the background
+transparency (0-100%) and which of CPU/RAM/disk/network are shown.
 
 ## Running the tests
 

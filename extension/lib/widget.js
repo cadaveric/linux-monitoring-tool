@@ -4,16 +4,62 @@ import Pango from 'gi://Pango';
 import Cairo from 'cairo';
 import { RingBuffer } from './ringBuffer.js';
 
-const SPARKLINE_CAPACITY = 60;
-const SPARKLINE_WIDTH = 96;
-const SPARKLINE_HEIGHT = 18;
-const SPARKLINE_LINE_WIDTH = 1.5;
+const HISTORY_LENGTH = 60;
+const GRAPH_LINE_WIDTH = 1.5;
+
+export function buildGraph({ history, color, maxValue, width, height }) {
+    const graph = new St.DrawingArea({ width, height, y_align: Clutter.ActorAlign.CENTER });
+    graph.connect('repaint', (area) => {
+        const cr = area.get_context();
+        const [areaWidth, areaHeight] = area.get_surface_size();
+        const values = history.toArray();
+
+        cr.setSourceRGBA(1, 1, 1, 0.06);
+        cr.rectangle(0, 0, areaWidth, areaHeight);
+        cr.fill();
+
+        cr.setSourceRGBA(...color, 1);
+        cr.setLineWidth(GRAPH_LINE_WIDTH);
+
+        if (values.length > 1) {
+            const max = maxValue ?? Math.max(...values, 1);
+            const step = areaWidth / (HISTORY_LENGTH - 1);
+            const offset = HISTORY_LENGTH - values.length;
+            values.forEach((value, i) => {
+                const x = (offset + i) * step;
+                const y = areaHeight - GRAPH_LINE_WIDTH / 2 - (value / max) * (areaHeight - GRAPH_LINE_WIDTH);
+                if (i === 0) {
+                    cr.moveTo(x, y);
+                } else {
+                    cr.lineTo(x, y);
+                }
+            });
+            cr.strokePreserve();
+            cr.lineTo(areaWidth, areaHeight);
+            cr.lineTo(offset * step, areaHeight);
+            cr.closePath();
+            cr.setSourceRGBA(...color, 0.22);
+            cr.fill();
+        }
+
+        cr.$dispose();
+    });
+    return graph;
+}
 
 export function buildMetricRow(label, { color, maxValue, valueClass = '' }) {
-    const actor = new St.BoxLayout({
+    const content = new St.BoxLayout({
         orientation: Clutter.Orientation.HORIZONTAL,
-        style_class: 'monitor-overlay-metric',
+        style_class: 'monitor-overlay-metric-content',
         y_align: Clutter.ActorAlign.CENTER,
+    });
+    const actor = new St.Button({
+        style_class: 'monitor-overlay-metric',
+        accessible_name: `${label} details`,
+        can_focus: true,
+        track_hover: true,
+        y_expand: true,
+        child: content,
     });
 
     const labelWidget = new St.Label({
@@ -29,54 +75,16 @@ export function buildMetricRow(label, { color, maxValue, valueClass = '' }) {
     for (const text of [labelWidget.clutter_text, valueLabel.clutter_text]) {
         text.ellipsize = Pango.EllipsizeMode.NONE;
     }
-    const sparkline = new St.DrawingArea({
-        width: SPARKLINE_WIDTH,
-        height: SPARKLINE_HEIGHT,
-        y_align: Clutter.ActorAlign.CENTER,
-    });
-    const history = new RingBuffer(SPARKLINE_CAPACITY);
 
-    sparkline.connect('repaint', (area) => {
-        const cr = area.get_context();
-        const [width, height] = area.get_surface_size();
-        const values = history.toArray();
+    const history = new RingBuffer(HISTORY_LENGTH);
+    const graph = { history, color, maxValue };
+    const sparkline = buildGraph({ ...graph, width: 96, height: 18 });
 
-        cr.setSourceRGBA(1, 1, 1, 0.06);
-        cr.rectangle(0, 0, width, height);
-        cr.fill();
+    content.add_child(labelWidget);
+    content.add_child(valueLabel);
+    content.add_child(sparkline);
 
-        cr.setSourceRGBA(...color, 1);
-        cr.setLineWidth(SPARKLINE_LINE_WIDTH);
-
-        if (values.length > 1) {
-            const max = maxValue ?? Math.max(...values, 1);
-            const step = width / (SPARKLINE_CAPACITY - 1);
-            const offset = SPARKLINE_CAPACITY - values.length;
-            values.forEach((value, i) => {
-                const x = (offset + i) * step;
-                const y = height - SPARKLINE_LINE_WIDTH / 2 - (value / max) * (height - SPARKLINE_LINE_WIDTH);
-                if (i === 0) {
-                    cr.moveTo(x, y);
-                } else {
-                    cr.lineTo(x, y);
-                }
-            });
-            cr.strokePreserve();
-            cr.lineTo(width, height);
-            cr.lineTo(offset * step, height);
-            cr.closePath();
-            cr.setSourceRGBA(...color, 0.22);
-            cr.fill();
-        }
-
-        cr.$dispose();
-    });
-
-    actor.add_child(labelWidget);
-    actor.add_child(valueLabel);
-    actor.add_child(sparkline);
-
-    return { actor, valueLabel, sparkline, history };
+    return { actor, valueLabel, sparkline, history, graph };
 }
 
 export function updateSparkline(row, newValue, text = `${Math.round(newValue)}%`) {
@@ -99,7 +107,7 @@ export function buildOverlayWidget() {
         style_class: 'monitor-overlay-metrics',
         x_expand: true,
         x_align: Clutter.ActorAlign.CENTER,
-        y_align: Clutter.ActorAlign.CENTER,
+        y_expand: true,
     });
 
     const cpu = buildMetricRow('CPU', { color: [0.38, 0.72, 1.0], maxValue: 100 });

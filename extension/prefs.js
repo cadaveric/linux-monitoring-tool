@@ -1,7 +1,7 @@
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import Gio from 'gi://Gio';
-import { ExtensionPreferences } from 'resource:///org/gnome/shell/extensions/prefs.js';
+import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 export default class MonitorOverlayPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
@@ -10,13 +10,20 @@ export default class MonitorOverlayPreferences extends ExtensionPreferences {
         const group = new Adw.PreferencesGroup({ title: 'System Monitor Overlay' });
         page.add(group);
 
-        const opacityRow = new Adw.SpinRow({
-            title: 'Opacity',
-            adjustment: new Gtk.Adjustment({ lower: 0.3, upper: 1.0, step_increment: 0.02 }),
-            digits: 2,
+        const transparencyRow = new Adw.ActionRow({ title: 'Background transparency', subtitle: 'Text and graphs stay solid' });
+        const scale = new Gtk.Scale({
+            adjustment: new Gtk.Adjustment({ lower: 0, upper: 100, step_increment: 5, page_increment: 10 }),
+            digits: 0,
+            draw_value: true,
+            value_pos: Gtk.PositionType.LEFT,
+            hexpand: true,
+            width_request: 240,
+            valign: Gtk.Align.CENTER,
         });
-        settings.bind('opacity', opacityRow, 'value', Gio.SettingsBindFlags.DEFAULT);
-        group.add(opacityRow);
+        scale.set_format_value_func((_scale, value) => `${Math.round(value)}%`);
+        settings.bind('transparency', scale.adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
+        transparencyRow.add_suffix(scale);
+        group.add(transparencyRow);
 
         const metricRows = [
             ['show-cpu', 'Show CPU'],

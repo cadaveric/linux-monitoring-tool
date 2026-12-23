@@ -29,3 +29,25 @@ export function memPercentFromMemInfo(meminfo) {
     }
     return 100 * (1 - meminfo.availableKb / meminfo.totalKb);
 }
+
+export function parseCoreSnapshots(procStatText) {
+    return procStatText.split('\n').filter((line) => /^cpu\d+ /.test(line)).map(parseCpuSnapshot);
+}
+
+export function parseCpuInfo(cpuInfoText) {
+    const model = cpuInfoText.match(/^model name\s*:\s*(.+)$/m)?.[1] ?? null;
+    const speeds = [...cpuInfoText.matchAll(/^cpu MHz\s*:\s*([\d.]+)/gm)].map((match) => Number(match[1]));
+    const averageMhz = speeds.length > 0 ? speeds.reduce((sum, mhz) => sum + mhz, 0) / speeds.length : null;
+    return { model, averageMhz };
+}
+
+export function parseMemDetails(procMeminfoText) {
+    const bytes = (key) => Number(procMeminfoText.match(new RegExp(`^${key}:\\s*(\\d+)`, 'm'))?.[1] ?? 0) * 1024;
+    return {
+        total: bytes('MemTotal'),
+        available: bytes('MemAvailable'),
+        cached: bytes('Cached') + bytes('Buffers') + bytes('SReclaimable'),
+        swapTotal: bytes('SwapTotal'),
+        swapFree: bytes('SwapFree'),
+    };
+}

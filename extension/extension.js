@@ -1,13 +1,14 @@
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import GLib from 'gi://GLib';
-import Gio from 'gi://Gio';
 
 import { parseCpuSnapshot, cpuPercentFromSnapshots, parseMemInfo, memPercentFromMemInfo } from './lib/procStats.js';
 import { parseNetDev, combinedThroughputBytes } from './lib/netStats.js';
 import { isPhysicalInterface } from './lib/netFilter.js';
 import { formatByteRate, bytesPerSecond } from './lib/rateFormatter.js';
 import { diskPercentFromSizes } from './lib/diskUsage.js';
+import { Details } from './lib/details.js';
+import { hasDevice, readFile, readFilesystem } from './lib/files.js';
 import { buildOverlayWidget, updateSparkline } from './lib/widget.js';
 
 const DISK_SAMPLE_INTERVAL_TICKS = 5;
@@ -24,15 +25,11 @@ export default class MonitorOverlayExtension extends Extension {
         this._lastDiskPercent = undefined;
         this._settings = this.getSettings();
 
-        // Click-through is achieved by leaving the actor tree non-reactive
-        // (its default), not by an addChrome() option: this Shell version's
-        // addChrome() only recognizes trackFullscreen/affectsStruts, and
-        // throws on an unrecognized parameter like the `affectsInputRegion`
-        // this code used to pass. affectsStruts: true reserves real screen
-        // space for the bar, same as GNOME's own top panel.
         Main.layoutManager.addChrome(actor, { trackFullscreen: true, affectsStruts: true });
 
-        this._applyOpacity();
+        this._details = new Details(actor, rows, () => this.openPreferences());
+
+        this._applyTransparency();
         this._applyRowVisibility();
         this._positionWidget();
 
@@ -52,12 +49,10 @@ export default class MonitorOverlayExtension extends Extension {
         // monitor, and session-mode change), so a competing `.hide()`/`.show()`
         // here would just get overwritten by the next such event while the
         // overview is open. Opacity is never touched by that code path.
-        this._overviewShowId = Main.overview.connect('showing', () => {
-            this._actor.opacity = 0;
-        });
+        this._overviewShowId = Main.overview.connect('showing', () => this._setHidden(true));
         this._overviewHideId = Main.overview.connect('hiding', () => {
             if (!this._isLocked) {
-                this._applyOpacity();
+                this._setHidden(false);
             }
         });
 
@@ -65,9 +60,9 @@ export default class MonitorOverlayExtension extends Extension {
             this._sessionModeId = Main.screenShield.connect('locked-changed', () => {
                 this._isLocked = Main.screenShield.locked;
                 if (this._isLocked) {
-                    this._actor.opacity = 0;
+                    this._setHidden(true);
                 } else if (!Main.overview.visible) {
-                    this._applyOpacity();
+                    this._setHidden(false);
                 }
             });
         }
@@ -101,6 +96,8 @@ export default class MonitorOverlayExtension extends Extension {
             this._settingsChangedId = null;
         }
         this._settings = null;
+        this._details?.destroy();
+        this._details = null;
         if (this._actor) {
             Main.layoutManager.removeChrome(this._actor);
             this._actor.destroy();
@@ -130,8 +127,19 @@ export default class MonitorOverlayExtension extends Extension {
         this._actor.width = monitor.width;
     }
 
-    _applyOpacity() {
-        this._actor.opacity = Math.round(this._settings.get_double('opacity') * 255);
+    _setHidden(hidden) {
+        this._actor.opacity = hidden ? 0 : 255;
+        Object.values(this._rows).forEach(({ actor }) => {
+            actor.reactive = !hidden;
+        });
+        if (hidden) {
+            this._details.close();
+        }
+    }
+
+    _applyTransparency() {
+        const alpha = 1 - this._settings.get_int('transparency') / 100;
+        this._actor.style = `background-color: rgba(28, 28, 32, ${alpha.toFixed(2)});`;
     }
 
     _applyRowVisibility() {
@@ -143,8 +151,8 @@ export default class MonitorOverlayExtension extends Extension {
 
     _onSettingChanged(key) {
         switch (key) {
-            case 'opacity':
-                this._applyOpacity();
+            case 'transparency':
+                this._applyTransparency();
                 break;
             case 'show-cpu':
                 this._rows.cpu.actor.visible = this._settings.get_boolean('show-cpu');
@@ -161,56 +169,52 @@ export default class MonitorOverlayExtension extends Extension {
         }
     }
 
-    _readFile(path) {
-        const [, contents] = GLib.file_get_contents(path);
-        return new TextDecoder('utf-8').decode(contents);
-    }
-
-    _hasDevice(name) {
-        return Gio.File.new_for_path(`/sys/class/net/${name}/device`).query_exists(null);
-    }
-
-    _readDiskPercent() {
-        const info = Gio.File.new_for_path('/').query_filesystem_info('filesystem::size,filesystem::free', null);
-        const total = info.get_attribute_uint64('filesystem::size');
-        const free = info.get_attribute_uint64('filesystem::free');
-        return diskPercentFromSizes(total, free);
-    }
-
     _tick() {
         try {
             this._sample();
+            // At fractional positions a label's own redraw area can miss the
+            // top pixel row of its digits, leaving traces of the old value.
+            this._actor.queue_redraw();
         } catch (error) {
             console.warn(`MonitorOverlay: sample tick failed, will retry next tick: ${error}`);
         }
     }
 
     _sample() {
-        const cpuSnapshot = parseCpuSnapshot(this._readFile('/proc/stat').split('\n')[0]);
+        const statText = readFile('/proc/stat');
+        const cpuSnapshot = parseCpuSnapshot(statText.split('\n')[0]);
+        let cpuPercent = null;
         if (this._prevCpu) {
-            updateSparkline(this._rows.cpu, cpuPercentFromSnapshots(this._prevCpu, cpuSnapshot));
+            cpuPercent = cpuPercentFromSnapshots(this._prevCpu, cpuSnapshot);
+            updateSparkline(this._rows.cpu, cpuPercent);
         }
         this._prevCpu = cpuSnapshot;
 
-        const meminfo = parseMemInfo(this._readFile('/proc/meminfo'));
-        updateSparkline(this._rows.ram, memPercentFromMemInfo(meminfo));
+        const meminfoText = readFile('/proc/meminfo');
+        updateSparkline(this._rows.ram, memPercentFromMemInfo(parseMemInfo(meminfoText)));
 
-        const netMap = parseNetDev(this._readFile('/proc/net/dev'));
+        const netMap = parseNetDev(readFile('/proc/net/dev'));
         const nowMicros = GLib.get_monotonic_time();
+        const isPhysical = (name) => isPhysicalInterface(name, hasDevice('net', name));
+        let rxPerSecond = 0;
+        let txPerSecond = 0;
         if (this._prevNet) {
-            const isPhysical = (name) => isPhysicalInterface(name, this._hasDevice(name));
             const delta = combinedThroughputBytes(this._prevNet, netMap, isPhysical);
             const elapsedMicros = nowMicros - this._prevNetTimeMicros;
-            const combinedBytesPerSec = bytesPerSecond(delta.rxBytesDelta + delta.txBytesDelta, elapsedMicros);
-            updateSparkline(this._rows.net, combinedBytesPerSec, formatByteRate(combinedBytesPerSec));
+            rxPerSecond = bytesPerSecond(delta.rxBytesDelta, elapsedMicros);
+            txPerSecond = bytesPerSecond(delta.txBytesDelta, elapsedMicros);
+            updateSparkline(this._rows.net, rxPerSecond + txPerSecond, formatByteRate(rxPerSecond + txPerSecond));
         }
         this._prevNet = netMap;
         this._prevNetTimeMicros = nowMicros;
 
         this._tickCount++;
         if (this._lastDiskPercent === undefined || this._tickCount % DISK_SAMPLE_INTERVAL_TICKS === 0) {
-            this._lastDiskPercent = this._readDiskPercent();
+            const { used, free } = readFilesystem('/');
+            this._lastDiskPercent = diskPercentFromSizes(used + free, free);
         }
         updateSparkline(this._rows.disk, this._lastDiskPercent);
+
+        this._details.update({ statText, cpuPercent, meminfoText, netMap, isPhysical, rxPerSecond, txPerSecond });
     }
 }

@@ -72,6 +72,19 @@ redesign below, not a defect in the fix itself.
 - Restyled: solid 32px bar without pills, percent units, and one color per
   metric with filled sparklines on a faint track. Default opacity is 1.0.
 
+- Metrics are clickable and open a details panel (`lib/details.js`,
+  `lib/detailsMenu.js`). Process data is read by a subprocess, only while a
+  panel is open, so it never blocks the Shell.
+- Replaced the `opacity` setting with `transparency` (0-100%), which affects
+  only the bar's background, so text and graphs stay readable.
+- Fixed the preferences window, which never opened: `prefs.js` imported from
+  a resource path that doesn't exist.
+- Fixed digits sometimes looking smudged at 2x scaling. A label's redraw
+  area started half a logical pixel below the top of its digits, leaving a
+  row of the old value behind. The whole bar is now redrawn on each update.
+- Disk usage now matches `df` (blocks reserved for root no longer count as
+  used).
+
 ### Handoff — outstanding work
 
 Verified in an isolated headless GNOME Shell 51 (2944x1840 at 2x, with Dash
@@ -81,6 +94,10 @@ without logging out, run `gnome-shell --headless --no-x11
 --virtual-monitor 2944x1840` under `dbus-run-session` with a separate HOME,
 XDG directories, and a short XDG_RUNTIME_DIR.
 
-Still to check in the real session after a logout/login: hiding and
-restoring around fullscreen, the overview, and the lock screen; live
-preference changes.
+Also verified there with simulated clicks: opening and closing all four
+panels, the settings window and slider, hiding and restoring around the
+overview and fullscreen, and repeated disable/enable.
+
+Still to check in the real session after a logout/login: that the smudged
+digits are gone (screenshots repaint everything, so they can't show it), and
+locking and unlocking the screen.

@@ -1,29 +1,87 @@
 .monitor-overlay-box {
-    background-color: #1c1c20;
     height: 32px;
 }
 
 .monitor-overlay-metrics {
-    spacing: 56px;
+    spacing: 24px;
 }
 
 .monitor-overlay-metric {
+    padding: 0 16px;
+    border-radius: 6px;
+}
+
+.monitor-overlay-metric:hover,
+.monitor-overlay-metric:focus,
+.monitor-overlay-metric:active {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.monitor-overlay-metric-content {
     spacing: 10px;
 }
 
 .monitor-overlay-label {
     font-size: 12px;
     font-weight: bold;
-    color: #a4a4ae;
+    color: #dcdce2;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .monitor-overlay-value {
     font-size: 13px;
     font-weight: bold;
     color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
     min-width: 40px;
 }
 
 .monitor-overlay-value-rate {
     min-width: 80px;
+}
+
+.popup-menu-content.monitor-overlay-menu {
+    background-color: #1c1c20;
+    color: #ffffff;
+}
+
+.monitor-overlay-menu .popup-menu-item {
+    color: #ffffff;
+}
+
+.monitor-overlay-menu .popup-menu-item:hover,
+.monitor-overlay-menu .popup-menu-item:focus,
+.monitor-overlay-menu .popup-menu-item:active {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.monitor-overlay-details {
+    width: 320px;
+    spacing: 6px;
+}
+
+.monitor-overlay-title {
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.monitor-overlay-heading {
+    font-size: 12px;
+    font-weight: bold;
+    color: #b4b4be;
+    padding-top: 8px;
+}
+
+.monitor-overlay-line {
+    spacing: 16px;
+}
+
+.monitor-overlay-line-name {
+    font-size: 13px;
+    color: #b4b4be;
+}
+
+.monitor-overlay-line-value {
+    font-size: 13px;
+    color: #ffffff;
 }

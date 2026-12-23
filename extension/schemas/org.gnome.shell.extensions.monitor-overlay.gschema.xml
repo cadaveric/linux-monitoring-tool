@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
   <schema id="org.gnome.shell.extensions.monitor-overlay" path="/org/gnome/shell/extensions/monitor-overlay/">
-    <key name="opacity" type="d">
-      <range min="0.3" max="1.0"/>
-      <default>1.0</default>
-      <summary>Opacity</summary>
-      <description>Bar opacity, from 0.3 (very translucent) to 1.0 (opaque).</description>
+    <key name="transparency" type="i">
+      <range min="0" max="100"/>
+      <default>0</default>
+      <summary>Background transparency</summary>
+      <description>Transparency of the bar's background in percent, from 0 (solid) to 100 (invisible).</description>
     </key>
     <key name="show-cpu" type="b">
       <default>true</default>
