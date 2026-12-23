@@ -46,40 +46,50 @@
   introspection), which is what actually makes Clutter pass pointer
   events through to the window below.
 
+The `addChrome()` fix was confirmed working after the user logged back
+in: the corner widget rendered. Their feedback at that point was on
+looks, not errors — "it doesn't look cool" — which is what prompted the
+redesign below, not a defect in the fix itself.
+
+## Unreleased — 2026-12-23
+
+- Redesign: replaced the small corner overlay with a full-width second
+  top bar, stacked directly below GNOME's own panel and reserving real
+  screen space (`affectsStruts: true`), per the user's explicit request
+  after seeing v1 live ("doesn't look cool... create a second bar at the
+  top... willing to sacrifice some space... windows resize to make room
+  below it"). Metrics are now pill-style cards centered in a horizontal
+  row. Removed the now-meaningless `corner` preference.
+
 ### Handoff — outstanding work
 
-**Live-in-Shell verification is still in progress.** GNOME Shell caches
-an extension's JS after the first import for the session, so the
-`addChrome()` fix above needs **one more logout/login** before it can be
-tested — editing the file and re-running `enable`/`disable` after the
-reboot did not pick it up (confirmed: the journal kept showing the old,
-pre-fix error with its original timestamp). This is the same
-caching behavior documented in `README.md`'s Wayland caveat, now directly
-observed rather than just reasoned about.
-
-Two real bugs have now been caught this way that no static check could
-have found (`St.BoxLayout`'s `vertical` property in review, and this
-`addChrome()` parameter after the reboot) — treat anything not yet
-exercised live as "should work, not yet proven." After the next
+**This redesign has not been live-tested yet** — it needs the same
+one-time logout/login as any other `extension/*.js` edit (GNOME Shell
+caches the module after first import; editing files and re-running
+`enable`/`disable` does not pick up changes). After the next
 logout/login:
 
 1. `gnome-extensions enable monitor-overlay@ikatsarov.dev`, then
    `gnome-extensions info monitor-overlay@ikatsarov.dev` — look for
    `State: Active`, not `ERROR`.
-2. Confirm the overlay actually renders (labels, sparklines, CPU/RAM/disk/net
-   all updating) and that clicking through it still reaches the window
-   underneath.
-3. Toggle `disable`/`enable` a few times in a row and check
-   `journalctl --user -b | grep -i monitor-overlay` for no repeated
-   warnings (stray timers / duplicate widgets).
-4. Open a fullscreen window, the Activities overview, and lock the
-   screen — each should hide the overlay and reliably restore it.
-5. `gnome-extensions prefs monitor-overlay@ikatsarov.dev` and confirm the
-   corner, opacity, and metric-visibility toggles apply without
-   restarting the extension.
+2. Confirm a full-width bar appears just below the real top panel,
+   reserving space (windows should start below it, not under it), with
+   all four metric cards rendering and updating.
+3. Confirm clicking through the bar still reaches whatever is visually
+   behind it (there's nothing behind it now that it's a real strut, but
+   confirm it doesn't intercept clicks on the real panel or anything
+   adjacent).
+4. Toggle `disable`/`enable` a few times and check `journalctl --user -b
+   | grep -i monitor-overlay` for no repeated warnings.
+5. Open a fullscreen window, the Activities overview, and lock the
+   screen — the bar should hide and reliably restore each time.
+6. `gnome-extensions prefs monitor-overlay@ikatsarov.dev` — opacity and
+   metric toggles should apply live.
 
-If `State: ERROR` persists, re-check `journalctl --user -b | grep -i
-monitor-overlay` for a new stack trace — there may be a fourth
-Shell-API mismatch of the same kind, and the fix pattern is the same:
-`gresource extract /usr/lib/gnome-shell/libshell-51.so <path>` to read
-the real source GNOME Shell is running, rather than guessing.
+If `State: ERROR` appears, check `journalctl --user -b | grep -i
+monitor-overlay` for the stack trace and extract the real Shell source
+to check the exact API in question:
+`gresource extract /usr/lib/gnome-shell/libshell-51.so <path>` — this
+has already caught two real API mismatches (`St.BoxLayout`'s
+`vertical` property, and `addChrome()`'s `affectsInputRegion`) that no
+static check found.
