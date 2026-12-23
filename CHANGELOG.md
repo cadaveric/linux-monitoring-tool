@@ -99,6 +99,8 @@ redesign below, not a defect in the fix itself.
   which barely moves (1% is about 9 GB here) and looked frozen. Space used
   is in the panel and still turns the value red at 90%.
 
+- Added the MIT license and README screenshots.
+
 ### Handoff — outstanding work
 
 Verified in an isolated headless GNOME Shell 51 (2944x1840 at 2x, with Dash

@@ -3,6 +3,15 @@
 An always-visible GNOME Shell bar showing live CPU, GPU, RAM, disk, network,
 fan and battery stats with sparklines — similar in spirit to a Windows PowerToys widget, built natively for GNOME on Wayland.
 
+![The bar, showing CPU, GPU, RAM, disk, network, fan and battery](docs/images/bar.png)
+
+Click a metric for details:
+
+<p>
+  <img src="docs/images/cpu-panel.png" width="372" alt="Processor panel with load per core, temperature and top processes">
+  <img src="docs/images/cooling-panel.png" width="372" alt="Cooling panel with fan speeds and temperatures">
+</p>
+
 - A slim bar across the top edge of the primary monitor. It reserves its
   space, so windows and desktop icons start below it.
 - Requires the top edge to be free: GNOME's own panel must be elsewhere
@@ -73,3 +82,7 @@ for f in extension/tests/*.test.js; do gjs --module "$f"; done
 
 (Adjust the mutter path for your distro/architecture if it differs —
 check with `find /usr/lib* -iname 'Meta-*.typelib'`.)
+
+## License
+
+[MIT](LICENSE)
