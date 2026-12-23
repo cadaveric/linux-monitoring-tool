@@ -5,11 +5,12 @@ fan and battery stats with sparklines — similar in spirit to a Windows PowerTo
 
 ![The bar, showing CPU, GPU, RAM, disk, network, fan and battery](docs/images/bar.png)
 
-Click a metric for details:
+Click a metric for details, or right-click the bar to change it:
 
 <p>
-  <img src="docs/images/cpu-panel.png" width="372" alt="Processor panel with load per core, temperature and top processes">
-  <img src="docs/images/cooling-panel.png" width="372" alt="Cooling panel with fan speeds and temperatures">
+  <img src="docs/images/cpu-panel.png" width="270" alt="Processor panel with load per core, temperature and top processes">
+  <img src="docs/images/cooling-panel.png" width="270" alt="Cooling panel with fan speeds and temperatures">
+  <img src="docs/images/bar-menu.png" width="270" alt="Right-click menu with a transparency slider and a switch for each metric">
 </p>
 
 - A slim bar across the top edge of the primary monitor. It reserves its
@@ -19,15 +20,17 @@ Click a metric for details:
 - Auto-hides during fullscreen apps, the Activities overview, and the lock
   screen.
 - Click a metric for details: per-core load, temperature and top processes
-  for the CPU, and similar panels for the rest. Empty parts of the bar let
-  clicks through.
+  for the CPU, and similar panels for the rest.
+- Right-click the bar to change its transparency, switch metrics on or off,
+  or open the settings.
 - DISK shows read plus write speed; space used is in its panel.
-- A value turns red when it needs attention: CPU at 95 °C, RAM or disk 90%
+- A value turns red when it needs attention. By default: CPU at 95 °C, RAM or disk 90%
   full, or battery at 15% and discharging.
 - GPU, fans and battery appear only if the kernel reports them. GPU load
   currently needs an AMD GPU (`gpu_busy_percent`).
-- Background transparency and which metrics are shown are configurable live,
-  without restarting the extension.
+- Colors, size, layout, metric order, units, update speed and warning limits
+  are configurable, and changes apply immediately.
+- Needs GNOME Shell 49 or newer. Tested on 51.
 
 ## Install
 
@@ -61,8 +64,7 @@ simple re-enable.
 gnome-extensions prefs monitor-overlay@ikatsarov.dev
 ```
 
-Or click any metric and choose "Bar settings…". Set the background
-transparency (0-100%) and which metrics are shown.
+Or right-click the bar and choose "Bar settings…".
 
 ## Running the tests
 

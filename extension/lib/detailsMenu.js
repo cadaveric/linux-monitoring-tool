@@ -17,7 +17,7 @@ function buildLine(name = '') {
 }
 
 export class DetailsMenu {
-    constructor({ row, title, stats, listTitle = null, showCores = false, onOpen, openPreferences }) {
+    constructor({ row, title, stats, listTitle = null, showCores = false, onOpen }) {
         this.menu = new PopupMenu.PopupMenu(row.actor, 0.5, St.Side.TOP);
         this.menu.box.add_style_class_name('monitor-overlay-menu');
         this.menu.actor.hide();
@@ -36,14 +36,15 @@ export class DetailsMenu {
         this._subtitle = new St.Label({ style_class: 'monitor-overlay-line-name', visible: false });
         content.add_child(this._subtitle);
 
-        this._graph = buildGraph({ ...row.graph, width: -1, height: 64 });
+        this._graph = buildGraph(row.graph);
+        this._graph.style = 'height: 64px;';
         this._graph.x_expand = true;
         content.add_child(this._graph);
 
         if (showCores) {
             this._cores = [];
-            this._coresArea = new St.DrawingArea({ height: 32, x_expand: true });
-            this._coresArea.connect('repaint', (area) => this._drawCores(area, row.graph.color));
+            this._coresArea = new St.DrawingArea({ style: 'height: 32px;', x_expand: true });
+            this._coresArea.connect('repaint', (area) => this._drawCores(area, row.graph.color.map((part) => part / 255)));
             content.add_child(new St.Label({ text: 'Cores', style_class: 'monitor-overlay-heading' }));
             content.add_child(this._coresArea);
         }
@@ -60,9 +61,6 @@ export class DetailsMenu {
             this._list.forEach((line) => content.add_child(line.actor));
             this.setList([{ name: 'Measuring…', value: '' }]);
         }
-
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this.menu.addAction('Bar settings…', openPreferences);
 
         this.menu.connect('open-state-changed', (_menu, isOpen) => {
             if (isOpen) {

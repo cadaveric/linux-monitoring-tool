@@ -42,5 +42,119 @@
       <summary>Show battery</summary>
       <description>Whether to show battery. Has no effect if the hardware isn't available.</description>
     </key>
+    <key name="bar-height" type="i">
+      <range min="24" max="56"/>
+      <default>32</default>
+      <summary>Bar height in pixels</summary>
+    </key>
+    <key name="font-size" type="i">
+      <range min="9" max="20"/>
+      <default>13</default>
+      <summary>Text size in pixels</summary>
+    </key>
+    <key name="spacing" type="i">
+      <range min="0" max="60"/>
+      <default>8</default>
+      <summary>Space between metrics in pixels</summary>
+    </key>
+    <key name="graph-width" type="i">
+      <range min="24" max="200"/>
+      <default>64</default>
+      <summary>Graph width in pixels</summary>
+    </key>
+    <key name="update-interval" type="i">
+      <range min="1" max="10"/>
+      <default>1</default>
+      <summary>Seconds between updates</summary>
+    </key>
+    <key name="alert-cpu" type="i">
+      <range min="50" max="120"/>
+      <default>95</default>
+      <summary>Processor temperature in degrees Celsius that turns the value red</summary>
+    </key>
+    <key name="alert-ram" type="i">
+      <range min="10" max="100"/>
+      <default>90</default>
+      <summary>Memory use in percent that turns the value red</summary>
+    </key>
+    <key name="alert-disk" type="i">
+      <range min="10" max="100"/>
+      <default>90</default>
+      <summary>Disk space use in percent that turns the value red</summary>
+    </key>
+    <key name="alert-battery" type="i">
+      <range min="0" max="100"/>
+      <default>15</default>
+      <summary>Battery charge in percent that turns the value red while discharging</summary>
+    </key>
+    <key name="alignment" type="s">
+      <choices>
+        <choice value="left"/>
+        <choice value="center"/>
+        <choice value="right"/>
+      </choices>
+      <default>'center'</default>
+      <summary>Alignment of the metrics</summary>
+    </key>
+    <key name="temperature-unit" type="s">
+      <choices>
+        <choice value="celsius"/>
+        <choice value="fahrenheit"/>
+      </choices>
+      <default>'celsius'</default>
+      <summary>Temperature unit</summary>
+    </key>
+    <key name="network-unit" type="s">
+      <choices>
+        <choice value="bytes"/>
+        <choice value="bits"/>
+      </choices>
+      <default>'bytes'</default>
+      <summary>Network speed unit</summary>
+    </key>
+    <key name="show-labels" type="b">
+      <default>true</default>
+      <summary>Show metric names</summary>
+    </key>
+    <key name="show-graphs" type="b">
+      <default>true</default>
+      <summary>Show graphs</summary>
+    </key>
+    <key name="metric-order" type="as">
+      <default>['cpu', 'gpu', 'ram', 'disk', 'net', 'fan', 'battery']</default>
+      <summary>Order of the metrics</summary>
+    </key>
+    <key name="background-color" type="s">
+      <default>'#1c1c20'</default>
+      <summary>Bar background color</summary>
+    </key>
+    <key name="color-cpu" type="s">
+      <default>'#61b8ff'</default>
+      <summary>Graph color for cpu</summary>
+    </key>
+    <key name="color-gpu" type="s">
+      <default>'#ff859e'</default>
+      <summary>Graph color for gpu</summary>
+    </key>
+    <key name="color-ram" type="s">
+      <default>'#c294ff'</default>
+      <summary>Graph color for ram</summary>
+    </key>
+    <key name="color-disk" type="s">
+      <default>'#ffb859'</default>
+      <summary>Graph color for disk</summary>
+    </key>
+    <key name="color-net" type="s">
+      <default>'#61d994'</default>
+      <summary>Graph color for net</summary>
+    </key>
+    <key name="color-fan" type="s">
+      <default>'#5cd6db'</default>
+      <summary>Graph color for fan</summary>
+    </key>
+    <key name="color-battery" type="s">
+      <default>'#eddb6b'</default>
+      <summary>Graph color for battery</summary>
+    </key>
   </schema>
 </schemalist>

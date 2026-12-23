@@ -101,6 +101,16 @@ redesign below, not a defect in the fix itself.
 
 - Added the MIT license and README screenshots.
 
+- Right-clicking the bar opens a menu (`lib/barMenu.js`) with a transparency
+  slider, a switch per metric and "Bar settings…", which was removed from the
+  metric panels. Empty parts of the bar therefore no longer let clicks through.
+- New settings: bar color and height, text size, alignment, spacing, names,
+  graphs and graph width, metric order and colors, update interval, °C/°F,
+  bytes/bits, warning limits, and a reset button. Graphs are hidden if the
+  bar would not fit the screen.
+- `shell-version` now starts at 49, where `Clutter.ClickGesture` appeared.
+  Older versions were listed before, but had never been tested.
+
 ### Handoff — outstanding work
 
 Verified in an isolated headless GNOME Shell 51 (2944x1840 at 2x, with Dash

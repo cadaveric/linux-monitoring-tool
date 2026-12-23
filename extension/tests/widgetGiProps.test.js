@@ -12,7 +12,7 @@ function giPropertyNames(klass) {
     return new Set(GObject.Object.list_properties.call(klass).map((p) => p.get_name()));
 }
 
-const source = ['widget.js', 'detailsMenu.js']
+const source = ['widget.js', 'detailsMenu.js', 'barMenu.js']
     .map((name) => new TextDecoder().decode(GLib.file_get_contents(`extension/lib/${name}`)[1]))
     .join('\n');
 

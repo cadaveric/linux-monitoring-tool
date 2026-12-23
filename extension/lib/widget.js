@@ -2,14 +2,18 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import Cairo from 'cairo';
+import { METRICS } from './metrics.js';
 import { RingBuffer } from './ringBuffer.js';
 
 const HISTORY_LENGTH = 60;
 const GRAPH_LINE_WIDTH = 1.5;
 
-export function buildGraph({ history, color, maxValue, width, height }) {
-    const graph = new St.DrawingArea({ width, height, y_align: Clutter.ActorAlign.CENTER });
+// `source` is read on every repaint, so its color can change later.
+export function buildGraph(source) {
+    const graph = new St.DrawingArea({ y_align: Clutter.ActorAlign.CENTER });
     graph.connect('repaint', (area) => {
+        const { history, maxValue } = source;
+        const color = source.color.map((part) => part / 255);
         const cr = area.get_context();
         const [areaWidth, areaHeight] = area.get_surface_size();
         const values = history.toArray();
@@ -47,7 +51,7 @@ export function buildGraph({ history, color, maxValue, width, height }) {
     return graph;
 }
 
-export function buildMetricRow(label, { color, maxValue, valueClass = '' }) {
+export function buildMetricRow(label, { maxValue, valueClass = '' } = {}) {
     const content = new St.BoxLayout({
         orientation: Clutter.Orientation.HORIZONTAL,
         style_class: 'monitor-overlay-metric-content',
@@ -77,14 +81,14 @@ export function buildMetricRow(label, { color, maxValue, valueClass = '' }) {
     }
 
     const history = new RingBuffer(HISTORY_LENGTH);
-    const graph = { history, color, maxValue };
-    const sparkline = buildGraph({ ...graph, width: 64, height: 18 });
+    const graph = { history, maxValue, color: [128, 128, 128] };
+    const sparkline = buildGraph(graph);
 
     content.add_child(labelWidget);
     content.add_child(valueLabel);
     content.add_child(sparkline);
 
-    return { actor, valueLabel, sparkline, history, graph };
+    return { actor, labelWidget, valueLabel, sparkline, history, graph };
 }
 
 export function updateSparkline(row, newValue, text = `${Math.round(newValue)}%`) {
@@ -118,18 +122,40 @@ export function buildOverlayWidget({ maxFanRpm }) {
         y_expand: true,
     });
 
-    const rows = {
-        cpu: buildMetricRow('CPU', { color: [0.38, 0.72, 1.0], maxValue: 100 }),
-        gpu: buildMetricRow('GPU', { color: [1.0, 0.52, 0.62], maxValue: 100 }),
-        ram: buildMetricRow('RAM', { color: [0.76, 0.58, 1.0], maxValue: 100 }),
-        disk: buildMetricRow('DISK', { color: [1.0, 0.72, 0.35], valueClass: 'monitor-overlay-value-rate' }),
-        net: buildMetricRow('NET', { color: [0.38, 0.85, 0.58], valueClass: 'monitor-overlay-value-rate' }),
-        fan: buildMetricRow('FAN', { color: [0.36, 0.84, 0.86], maxValue: maxFanRpm, valueClass: 'monitor-overlay-value-fan' }),
-        battery: buildMetricRow('BAT', { color: [0.93, 0.86, 0.42] }),
+    const options = {
+        net: { valueClass: 'monitor-overlay-value-rate' },
+        disk: { valueClass: 'monitor-overlay-value-rate' },
+        fan: { maxValue: maxFanRpm, valueClass: 'monitor-overlay-value-fan' },
+        battery: {},
     };
+    const rows = Object.fromEntries(Object.entries(METRICS).map(([key, { label }]) =>
+        [key, buildMetricRow(label, options[key] ?? { maxValue: 100 })]));
     Object.values(rows).forEach((row) => metricsRow.add_child(row.actor));
 
     actor.add_child(metricsRow);
 
-    return { actor, rows };
+    return { actor, metricsRow, rows };
+}
+
+const ALIGNMENTS = { left: Clutter.ActorAlign.START, center: Clutter.ActorAlign.CENTER, right: Clutter.ActorAlign.END };
+
+export function applyAppearance({ actor, metricsRow, rows }, look, availableWidth) {
+    const alpha = (1 - look.transparency / 100).toFixed(2);
+    actor.style = `background-color: rgba(${look.background.join(', ')}, ${alpha}); height: ${look.height}px; font-size: ${look.fontSize}px;`;
+    metricsRow.style = `spacing: ${look.spacing}px;`;
+    metricsRow.x_align = ALIGNMENTS[look.alignment];
+
+    look.order.forEach((key, i) => {
+        const { actor: button, labelWidget, sparkline, graph } = rows[key];
+        metricsRow.set_child_at_index(button, i);
+        button.visible = look.visible.includes(key);
+        labelWidget.visible = look.showLabels;
+        graph.color = look.colors[key];
+        sparkline.style = `width: ${look.graphWidth}px; height: ${look.height - 14}px;`;
+        sparkline.visible = look.showGraphs;
+        sparkline.queue_repaint();
+    });
+    if (look.showGraphs && metricsRow.get_preferred_width(-1)[1] > availableWidth) {
+        look.order.forEach((key) => rows[key].sparkline.hide());
+    }
 }

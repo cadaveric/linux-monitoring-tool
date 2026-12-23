@@ -5,26 +5,24 @@ import GLib from 'gi://GLib';
 import { parseCpuSnapshot, cpuPercentFromSnapshots, parseMemInfo, memPercentFromMemInfo } from './lib/procStats.js';
 import { parseNetDev, combinedThroughputBytes } from './lib/netStats.js';
 import { isPhysicalInterface } from './lib/netFilter.js';
-import { formatByteRate, bytesPerSecond } from './lib/rateFormatter.js';
+import { formatBitRate, formatByteRate, bytesPerSecond } from './lib/rateFormatter.js';
 import { diskBytesSince, parseDiskStats } from './lib/diskStats.js';
 import { diskPercentFromSizes } from './lib/diskUsage.js';
 import { parseBattery } from './lib/batteryStats.js';
+import { BarMenu } from './lib/barMenu.js';
 import { Details } from './lib/details.js';
 import { hasDevice, readFile, readFilesystem } from './lib/files.js';
+import { METRICS, completeOrder, parseHexColor } from './lib/metrics.js';
 import { findSensors, readSensor } from './lib/sensors.js';
-import { buildOverlayWidget, setAlert, updateSparkline } from './lib/widget.js';
+import { applyAppearance, buildOverlayWidget, setAlert, updateSparkline } from './lib/widget.js';
 
 const DISK_SPACE_INTERVAL_TICKS = 5;
-
-const ALERT_CPU_MILLIDEGREES = 95000;
-const ALERT_RAM_PERCENT = 90;
-const ALERT_DISK_PERCENT = 90;
-const ALERT_BATTERY_PERCENT = 15;
 
 export default class MonitorOverlayExtension extends Extension {
     enable() {
         this._sensors = findSensors();
-        const { actor, rows } = buildOverlayWidget(this._sensors);
+        this._widget = buildOverlayWidget(this._sensors);
+        const { actor, rows } = this._widget;
         this._actor = actor;
         this._rows = rows;
         this._tickCount = 0;
@@ -38,20 +36,21 @@ export default class MonitorOverlayExtension extends Extension {
 
         Main.layoutManager.addChrome(actor, { trackFullscreen: true, affectsStruts: true });
 
-        this._details = new Details(actor, rows, this._sensors, () => this.openPreferences());
+        this._details = new Details(actor, rows, this._sensors, this._settings);
+        this._barMenu = new BarMenu(actor, this._settings, this._availableMetrics(), () => this.openPreferences());
 
-        this._applyTransparency();
-        this._applyRowVisibility();
+        this._setHidden(false);
+        this._applyAppearance();
         this._positionWidget();
 
         this._settingsChangedId = this._settings.connect('changed', (_settings, key) => this._onSettingChanged(key));
 
-        this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
-            this._tick();
-            return GLib.SOURCE_CONTINUE;
-        });
+        this._startTimer();
 
-        this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => this._positionWidget());
+        this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => {
+            this._positionWidget();
+            this._applyAppearance();
+        });
 
         this._isLocked = false;
         // Hidden state is expressed as opacity, not `actor.visible`:
@@ -109,11 +108,14 @@ export default class MonitorOverlayExtension extends Extension {
         this._settings = null;
         this._details?.destroy();
         this._details = null;
+        this._barMenu?.destroy();
+        this._barMenu = null;
         if (this._actor) {
             Main.layoutManager.removeChrome(this._actor);
             this._actor.destroy();
             this._actor = null;
         }
+        this._widget = null;
         this._rows = null;
         this._prevCpu = null;
         this._prevNet = null;
@@ -142,32 +144,56 @@ export default class MonitorOverlayExtension extends Extension {
 
     _setHidden(hidden) {
         this._actor.opacity = hidden ? 0 : 255;
+        this._actor.reactive = !hidden;
         Object.values(this._rows).forEach(({ actor }) => {
             actor.reactive = !hidden;
         });
         if (hidden) {
             this._details.close();
+            this._barMenu.close();
         }
     }
 
-    _applyTransparency() {
-        const alpha = 1 - this._settings.get_int('transparency') / 100;
-        this._actor.style = `background-color: rgba(28, 28, 32, ${alpha.toFixed(2)});`;
-    }
-
-    _applyRowVisibility() {
+    _availableMetrics() {
         const { fans, gpu, battery } = this._sensors;
         const isAvailable = { gpu: gpu !== null, fan: fans.length > 0, battery: battery !== null };
-        for (const [key, { actor }] of Object.entries(this._rows)) {
-            actor.visible = (isAvailable[key] ?? true) && this._settings.get_boolean(`show-${key}`);
+        return Object.keys(METRICS).filter((key) => isAvailable[key] ?? true);
+    }
+
+    _applyAppearance() {
+        const settings = this._settings;
+        const color = (key) => parseHexColor(settings.get_string(key));
+        applyAppearance(this._widget, {
+            transparency: settings.get_int('transparency'),
+            background: color('background-color'),
+            height: settings.get_int('bar-height'),
+            fontSize: settings.get_int('font-size'),
+            spacing: settings.get_int('spacing'),
+            alignment: settings.get_string('alignment'),
+            showLabels: settings.get_boolean('show-labels'),
+            showGraphs: settings.get_boolean('show-graphs'),
+            graphWidth: settings.get_int('graph-width'),
+            order: completeOrder(settings.get_strv('metric-order')),
+            visible: this._availableMetrics().filter((key) => settings.get_boolean(`show-${key}`)),
+            colors: Object.fromEntries(Object.keys(METRICS).map((key) => [key, color(`color-${key}`)])),
+        }, Main.layoutManager.primaryMonitor?.width ?? Infinity);
+    }
+
+    _startTimer() {
+        if (this._timeoutId) {
+            GLib.source_remove(this._timeoutId);
         }
+        this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, this._settings.get_int('update-interval'), () => {
+            this._tick();
+            return GLib.SOURCE_CONTINUE;
+        });
     }
 
     _onSettingChanged(key) {
-        if (key === 'transparency') {
-            this._applyTransparency();
+        if (key === 'update-interval') {
+            this._startTimer();
         } else {
-            this._applyRowVisibility();
+            this._applyAppearance();
         }
     }
 
@@ -192,12 +218,12 @@ export default class MonitorOverlayExtension extends Extension {
         }
         this._prevCpu = cpuSnapshot;
         const cpuTemperature = this._sensors.cpuTemperature ? readSensor(this._sensors.cpuTemperature) : null;
-        setAlert(this._rows.cpu, cpuTemperature >= ALERT_CPU_MILLIDEGREES);
+        setAlert(this._rows.cpu, cpuTemperature >= this._settings.get_int('alert-cpu') * 1000);
 
         const meminfoText = readFile('/proc/meminfo');
         const ramPercent = memPercentFromMemInfo(parseMemInfo(meminfoText));
         updateSparkline(this._rows.ram, ramPercent);
-        setAlert(this._rows.ram, ramPercent >= ALERT_RAM_PERCENT);
+        setAlert(this._rows.ram, ramPercent >= this._settings.get_int('alert-ram'));
 
         const netMap = parseNetDev(readFile('/proc/net/dev'));
         const nowMicros = GLib.get_monotonic_time();
@@ -209,7 +235,8 @@ export default class MonitorOverlayExtension extends Extension {
             const elapsedMicros = nowMicros - this._prevNetTimeMicros;
             rxPerSecond = bytesPerSecond(delta.rxBytesDelta, elapsedMicros);
             txPerSecond = bytesPerSecond(delta.txBytesDelta, elapsedMicros);
-            updateSparkline(this._rows.net, rxPerSecond + txPerSecond, formatByteRate(rxPerSecond + txPerSecond));
+            const formatNetwork = this._settings.get_string('network-unit') === 'bits' ? formatBitRate : formatByteRate;
+            updateSparkline(this._rows.net, rxPerSecond + txPerSecond, formatNetwork(rxPerSecond + txPerSecond));
         }
         this._prevNet = netMap;
         this._prevNetTimeMicros = nowMicros;
@@ -233,7 +260,7 @@ export default class MonitorOverlayExtension extends Extension {
             const { used, free } = readFilesystem('/');
             this._lastDiskPercent = diskPercentFromSizes(used + free, free);
         }
-        setAlert(this._rows.disk, this._lastDiskPercent >= ALERT_DISK_PERCENT);
+        setAlert(this._rows.disk, this._lastDiskPercent >= this._settings.get_int('alert-disk'));
 
         const gpuPercent = this._sensors.gpu ? readSensor(this._sensors.gpu.busy) : null;
         if (gpuPercent !== null) {
@@ -249,7 +276,7 @@ export default class MonitorOverlayExtension extends Extension {
         const battery = this._sensors.battery ? parseBattery(readFile(`${this._sensors.battery}/uevent`)) : null;
         if (battery) {
             updateSparkline(this._rows.battery, battery.watts, `${battery.percent}%`);
-            setAlert(this._rows.battery, battery.status === 'Discharging' && battery.percent <= ALERT_BATTERY_PERCENT);
+            setAlert(this._rows.battery, battery.status === 'Discharging' && battery.percent <= this._settings.get_int('alert-battery'));
         }
 
         this._details.update({

@@ -9,22 +9,22 @@ import { GPU_SCAN_COMMAND, parseGpuName, parseGpuScan, topByGpu } from './gpuSta
 import { readFile, readFilesystem } from './files.js';
 import { SCAN_COMMAND, parseProcessScan, topByCpu, topByMemory } from './processStats.js';
 import { cpuPercentFromSnapshots, parseCoreSnapshots, parseCpuInfo, parseMemDetails } from './procStats.js';
-import { formatByteRate, formatBytes, formatDuration } from './rateFormatter.js';
+import { formatBitRate, formatByteRate, formatBytes, formatDuration, formatTemperature } from './rateFormatter.js';
 import { readSensor } from './sensors.js';
 
 const LIST_LENGTH = 5;
-const formatTemperature = (millidegrees) => `${Math.round(millidegrees / 1000)} °C`;
 const optional = (value, format) => (value === null ? null : format(value));
 
 export class Details {
-    constructor(barActor, rows, sensors, openPreferences) {
+    constructor(barActor, rows, sensors, settings) {
         this._cancellable = new Gio.Cancellable();
         this._sensors = sensors;
+        this._settings = settings;
         this._scanPending = false;
         this._sample = null;
+        this._formatTemperature = (millidegrees) => formatTemperature(millidegrees, settings.get_string('temperature-unit'));
 
-        const build = (options) => new DetailsMenu({ ...options, openPreferences });
-        this._cpu = build({
+        this._cpu = new DetailsMenu({
             row: rows.cpu,
             title: 'Processor',
             stats: [['usage', 'Usage'], ['speed', 'Average speed'], ['temperature', 'Temperature'], ['load', 'Load average'], ['uptime', 'Uptime']],
@@ -36,7 +36,7 @@ export class Details {
                 this.update();
             },
         });
-        this._gpu = build({
+        this._gpu = new DetailsMenu({
             row: rows.gpu,
             title: 'Graphics',
             stats: [['usage', 'Usage'], ['clock', 'Clock speed'], ['temperature', 'Temperature'], ['power', 'Whole chip power'], ['memory', 'Dedicated memory']],
@@ -47,21 +47,21 @@ export class Details {
                 this.update();
             },
         });
-        this._ram = build({
+        this._ram = new DetailsMenu({
             row: rows.ram,
             title: 'Memory',
             stats: [['used', 'In use'], ['available', 'Available'], ['cached', 'Cached'], ['swap', 'Swap']],
             listTitle: 'Top processes',
             onOpen: () => this.update(),
         });
-        this._disk = build({
+        this._disk = new DetailsMenu({
             row: rows.disk,
             title: 'Disk',
             stats: [['read', 'Read'], ['write', 'Write']],
             listTitle: 'Space used',
             onOpen: () => this.update(),
         });
-        this._net = build({
+        this._net = new DetailsMenu({
             row: rows.net,
             title: 'Network',
             stats: [['down', 'Download'], ['up', 'Upload'], ['received', 'Received since startup'], ['sent', 'Sent since startup']],
@@ -72,21 +72,21 @@ export class Details {
             },
         });
 
-        this._fan = build({
+        this._fan = new DetailsMenu({
             row: rows.fan,
             title: 'Cooling',
             stats: [...sensors.fans.map((path, i) => [path, `Fan ${i + 1}`]), ['mode', 'Power mode']],
             listTitle: 'Temperatures',
             onOpen: () => this.update(),
         });
-        this._fan.setSubtitle('Fastest fan over the last minute');
-        this._battery = build({
+        this._fan.setSubtitle('Fastest fan');
+        this._battery = new DetailsMenu({
             row: rows.battery,
             title: 'Battery',
             stats: [['status', 'Status'], ['time', 'Time'], ['power', 'Power'], ['energy', 'Energy'], ['health', 'Health'], ['cycles', 'Charge cycles']],
             onOpen: () => this.update(),
         });
-        this._battery.setSubtitle('Power over the last minute');
+        this._battery.setSubtitle('Power use');
 
         this._menus = [this._cpu, this._gpu, this._ram, this._disk, this._net, this._fan, this._battery];
         this._manager = new PopupMenu.PopupMenuManager(barActor);
@@ -140,7 +140,7 @@ export class Details {
         this._prevCores = cores;
         this._cpu.setStats({
             usage: cpuPercent === null ? '–' : `${Math.round(cpuPercent)}%`,
-            temperature: optional(cpuTemperature, formatTemperature),
+            temperature: optional(cpuTemperature, this._formatTemperature),
             load: readFile('/proc/loadavg').split(' ').slice(0, 3).join('  '),
             uptime: formatDuration(Number(readFile('/proc/uptime').split(' ')[0])),
         });
@@ -164,7 +164,7 @@ export class Details {
         this._gpu.setStats({
             usage: optional(gpuPercent, (percent) => `${percent}%`),
             clock: optional(readSensor(clock), (hertz) => `${(hertz / 1e9).toFixed(2)} GHz`),
-            temperature: optional(readSensor(temperature), formatTemperature),
+            temperature: optional(readSensor(temperature), this._formatTemperature),
             power: optional(readSensor(power), (microwatts) => `${(microwatts / 1e6).toFixed(1)} W`),
             memory: used === null || total === null ? null : `${formatBytes(used)} of ${formatBytes(total)}`,
         });
@@ -199,7 +199,7 @@ export class Details {
         const show = (temperatures) => this._fan.setList(temperatures
             .filter(({ value }) => value !== null)
             .slice(0, LIST_LENGTH)
-            .map(({ name, value }) => ({ name, value: formatTemperature(value) })));
+            .map(({ name, value }) => ({ name, value: this._formatTemperature(value) })));
         if (this._sensors.drives.length === 0) {
             show(chips);
             return;
@@ -253,9 +253,10 @@ export class Details {
     _updateNet({ netMap, isPhysical, rxPerSecond, txPerSecond }) {
         const interfaces = [...netMap].filter(([name]) => isPhysical(name)).map(([, counters]) => counters);
         const sum = (key) => interfaces.reduce((total, counters) => total + counters[key], 0);
+        const format = this._settings.get_string('network-unit') === 'bits' ? formatBitRate : formatByteRate;
         this._net.setStats({
-            down: formatByteRate(rxPerSecond),
-            up: formatByteRate(txPerSecond),
+            down: format(rxPerSecond),
+            up: format(txPerSecond),
             received: formatBytes(sum('rxBytes')),
             sent: formatBytes(sum('txBytes')),
         });

@@ -32,3 +32,19 @@ export function formatDuration(seconds) {
     const minutes = Math.floor(seconds / 60) % 60;
     return [days && `${days} d`, (days || hours) && `${hours} h`, `${minutes} min`].filter(Boolean).join(' ');
 }
+
+export function formatBitRate(bytesPerSec) {
+    const units = ['bps', 'kbps', 'Mbps', 'Gbps'];
+    let value = bytesPerSec * 8;
+    let unit = 0;
+    while (value >= 1000 && unit < units.length - 1) {
+        value /= 1000;
+        unit++;
+    }
+    return `${unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+export function formatTemperature(millidegrees, unit) {
+    const celsius = millidegrees / 1000;
+    return unit === 'fahrenheit' ? `${Math.round(celsius * 9 / 5 + 32)} °F` : `${Math.round(celsius)} °C`;
+}
