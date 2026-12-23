@@ -3,13 +3,13 @@ import GLib from 'gi://GLib';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import { DetailsMenu } from './detailsMenu.js';
-import { parseDiskTotals, parseMounts } from './diskStats.js';
+import { parseMounts } from './diskStats.js';
 import { diskPercentFromSizes } from './diskUsage.js';
 import { GPU_SCAN_COMMAND, parseGpuName, parseGpuScan, topByGpu } from './gpuStats.js';
-import { hasDevice, readFile, readFilesystem } from './files.js';
+import { readFile, readFilesystem } from './files.js';
 import { SCAN_COMMAND, parseProcessScan, topByCpu, topByMemory } from './processStats.js';
 import { cpuPercentFromSnapshots, parseCoreSnapshots, parseCpuInfo, parseMemDetails } from './procStats.js';
-import { bytesPerSecond, formatByteRate, formatBytes, formatDuration } from './rateFormatter.js';
+import { formatByteRate, formatBytes, formatDuration } from './rateFormatter.js';
 import { readSensor } from './sensors.js';
 
 const LIST_LENGTH = 5;
@@ -58,12 +58,8 @@ export class Details {
             row: rows.disk,
             title: 'Disk',
             stats: [['read', 'Read'], ['write', 'Write']],
-            listTitle: 'Drives',
-            onOpen: () => {
-                this._prevDisk = null;
-                this._showDrives();
-                this.update();
-            },
+            listTitle: 'Space used',
+            onOpen: () => this.update(),
         });
         this._net = build({
             row: rows.net,
@@ -114,7 +110,7 @@ export class Details {
                 this._updateRam(sample);
                 break;
             case this._disk:
-                this._updateDisk();
+                this._updateDisk(sample);
                 break;
             case this._net:
                 this._updateNet(sample);
@@ -245,17 +241,13 @@ export class Details {
         });
     }
 
-    _updateDisk() {
-        const now = GLib.get_monotonic_time();
-        const totals = parseDiskTotals(readFile('/proc/diskstats'), (name) => hasDevice('block', name));
-        if (this._prevDisk) {
-            const elapsed = now - this._prevDisk.now;
-            this._disk.setStats({
-                read: formatByteRate(bytesPerSecond(totals.readBytes - this._prevDisk.readBytes, elapsed)),
-                write: formatByteRate(bytesPerSecond(totals.writtenBytes - this._prevDisk.writtenBytes, elapsed)),
-            });
-        }
-        this._prevDisk = { ...totals, now };
+    _updateDisk({ readPerSecond, writtenPerSecond }) {
+        this._disk.setStats({ read: formatByteRate(readPerSecond), write: formatByteRate(writtenPerSecond) });
+        this._disk.setList(parseMounts(readFile('/proc/self/mounts')).slice(0, LIST_LENGTH).map((path) => {
+            const { used, free } = readFilesystem(path);
+            const percent = Math.round(diskPercentFromSizes(used + free, free));
+            return { name: path, value: `${formatBytes(used)} of ${formatBytes(used + free)} (${percent}%)` };
+        }));
     }
 
     _updateNet({ netMap, isPhysical, rxPerSecond, txPerSecond }) {
@@ -267,14 +259,6 @@ export class Details {
             received: formatBytes(sum('rxBytes')),
             sent: formatBytes(sum('txBytes')),
         });
-    }
-
-    _showDrives() {
-        this._disk.setList(parseMounts(readFile('/proc/self/mounts')).slice(0, LIST_LENGTH).map((path) => {
-            const { used, free } = readFilesystem(path);
-            const percent = Math.round(diskPercentFromSizes(used + free, free));
-            return { name: path, value: `${formatBytes(used)} of ${formatBytes(used + free)} (${percent}%)` };
-        }));
     }
 
     _showConnections() {

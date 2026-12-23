@@ -92,8 +92,12 @@ redesign below, not a defect in the fix itself.
 - NVMe temperatures take about 30 ms to read, so they are read only in a
   subprocess, never in the Shell.
 - Values turn red for a hot CPU, nearly full RAM or disk, or a low battery.
-- Tightened spacing so that all seven metrics fit in 1333 logical pixels.
+- Tightened spacing so that all seven metrics fit in about 1375 logical pixels.
   Narrower screens need some metrics turned off.
+
+- DISK now shows live read plus write speed. It used to show space used,
+  which barely moves (1% is about 9 GB here) and looked frozen. Space used
+  is in the panel and still turns the value red at 90%.
 
 ### Handoff — outstanding work
 

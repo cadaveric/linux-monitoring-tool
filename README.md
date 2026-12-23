@@ -12,6 +12,7 @@ fan and battery stats with sparklines — similar in spirit to a Windows PowerTo
 - Click a metric for details: per-core load, temperature and top processes
   for the CPU, and similar panels for the rest. Empty parts of the bar let
   clicks through.
+- DISK shows read plus write speed; space used is in its panel.
 - A value turns red when it needs attention: CPU at 95 °C, RAM or disk 90%
   full, or battery at 15% and discharging.
 - GPU, fans and battery appear only if the kernel reports them. GPU load

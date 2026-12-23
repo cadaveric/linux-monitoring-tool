@@ -122,7 +122,7 @@ export function buildOverlayWidget({ maxFanRpm }) {
         cpu: buildMetricRow('CPU', { color: [0.38, 0.72, 1.0], maxValue: 100 }),
         gpu: buildMetricRow('GPU', { color: [1.0, 0.52, 0.62], maxValue: 100 }),
         ram: buildMetricRow('RAM', { color: [0.76, 0.58, 1.0], maxValue: 100 }),
-        disk: buildMetricRow('DISK', { color: [1.0, 0.72, 0.35], maxValue: 100 }),
+        disk: buildMetricRow('DISK', { color: [1.0, 0.72, 0.35], valueClass: 'monitor-overlay-value-rate' }),
         net: buildMetricRow('NET', { color: [0.38, 0.85, 0.58], valueClass: 'monitor-overlay-value-rate' }),
         fan: buildMetricRow('FAN', { color: [0.36, 0.84, 0.86], maxValue: maxFanRpm, valueClass: 'monitor-overlay-value-fan' }),
         battery: buildMetricRow('BAT', { color: [0.93, 0.86, 0.42] }),

@@ -1,6 +1,6 @@
 import { parseCoreSnapshots, parseCpuInfo, parseMemDetails } from '../lib/procStats.js';
 import { parseProcessScan, topByCpu, topByMemory } from '../lib/processStats.js';
-import { parseDiskTotals, parseMounts } from '../lib/diskStats.js';
+import { diskBytesSince, parseDiskStats, parseMounts } from '../lib/diskStats.js';
 import { formatBytes, formatDuration } from '../lib/rateFormatter.js';
 import { assertEqual, assertClose } from './assert.js';
 
@@ -29,9 +29,14 @@ assertClose(top[0].percent, 25, 0.01, 'share of total cpu time');
 assertEqual(topByCpu(after, after, 5).length, 0, 'zero elapsed time gives no result');
 assertEqual(topByMemory(after, 1)[0].memoryBytes, 50 * 4096, 'resident pages to bytes');
 
-const disks = parseDiskTotals(' 259 0 nvme0n1 1 0 10 0 1 0 20 0\n 259 1 nvme0n1p1 1 0 10 0 1 0 20 0\n', (n) => n === 'nvme0n1');
-assertEqual(disks.readBytes, 5120, 'read bytes, partitions not double counted');
-assertEqual(disks.writtenBytes, 10240, 'written bytes');
+const diskstats = (name, read, written) => ` 259 0 ${name} 1 0 ${read} 0 1 0 ${written} 0`;
+const parseDisks = (...lines) => parseDiskStats(lines.join('\n'), (name) => !name.includes('p1'));
+const diskBefore = parseDisks(diskstats('nvme0n1', 10, 20), diskstats('nvme0n1p1', 10, 20), diskstats('sda', 900, 900));
+const diskAfter = parseDisks(diskstats('nvme0n1', 12, 24), diskstats('nvme0n1p1', 12, 24), diskstats('sda', 0, 0), diskstats('sdb', 5000, 5000));
+assertEqual(diskBefore.size, 2, 'partitions not double counted');
+const diskDelta = diskBytesSince(diskBefore, diskAfter);
+assertEqual(diskDelta.readBytes, 1024, 'read since last sample, newly plugged and reset drives ignored');
+assertEqual(diskDelta.writtenBytes, 2048, 'written since last sample');
 
 const mounts = parseMounts('/dev/sda1 / ext4 rw 0 0\n/dev/sda1 /bind ext4 rw 0 0\n/dev/loop1 /snap squashfs ro 0 0\nproc /proc proc rw 0 0\n/dev/sdb1 /media/My\\040Disk ext4 rw 0 0\n');
 assertEqual(mounts.join('|'), '/|/media/My Disk', 'real drives once each, escapes decoded');

@@ -6,6 +6,7 @@ import { parseCpuSnapshot, cpuPercentFromSnapshots, parseMemInfo, memPercentFrom
 import { parseNetDev, combinedThroughputBytes } from './lib/netStats.js';
 import { isPhysicalInterface } from './lib/netFilter.js';
 import { formatByteRate, bytesPerSecond } from './lib/rateFormatter.js';
+import { diskBytesSince, parseDiskStats } from './lib/diskStats.js';
 import { diskPercentFromSizes } from './lib/diskUsage.js';
 import { parseBattery } from './lib/batteryStats.js';
 import { Details } from './lib/details.js';
@@ -13,7 +14,7 @@ import { hasDevice, readFile, readFilesystem } from './lib/files.js';
 import { findSensors, readSensor } from './lib/sensors.js';
 import { buildOverlayWidget, setAlert, updateSparkline } from './lib/widget.js';
 
-const DISK_SAMPLE_INTERVAL_TICKS = 5;
+const DISK_SPACE_INTERVAL_TICKS = 5;
 
 const ALERT_CPU_MILLIDEGREES = 95000;
 const ALERT_RAM_PERCENT = 90;
@@ -30,6 +31,8 @@ export default class MonitorOverlayExtension extends Extension {
         this._prevCpu = null;
         this._prevNet = null;
         this._prevNetTimeMicros = null;
+        this._prevDisks = null;
+        this._prevDiskTimeMicros = null;
         this._lastDiskPercent = undefined;
         this._settings = this.getSettings();
 
@@ -115,6 +118,8 @@ export default class MonitorOverlayExtension extends Extension {
         this._prevCpu = null;
         this._prevNet = null;
         this._prevNetTimeMicros = null;
+        this._prevDisks = null;
+        this._prevDiskTimeMicros = null;
         this._lastDiskPercent = undefined;
         this._tickCount = 0;
         this._isLocked = false;
@@ -209,12 +214,25 @@ export default class MonitorOverlayExtension extends Extension {
         this._prevNet = netMap;
         this._prevNetTimeMicros = nowMicros;
 
+        const disks = parseDiskStats(readFile('/proc/diskstats'), (name) => hasDevice('block', name));
+        const diskTimeMicros = GLib.get_monotonic_time();
+        let readPerSecond = 0;
+        let writtenPerSecond = 0;
+        if (this._prevDisks) {
+            const { readBytes, writtenBytes } = diskBytesSince(this._prevDisks, disks);
+            const elapsedMicros = diskTimeMicros - this._prevDiskTimeMicros;
+            readPerSecond = bytesPerSecond(readBytes, elapsedMicros);
+            writtenPerSecond = bytesPerSecond(writtenBytes, elapsedMicros);
+            updateSparkline(this._rows.disk, readPerSecond + writtenPerSecond, formatByteRate(readPerSecond + writtenPerSecond));
+        }
+        this._prevDisks = disks;
+        this._prevDiskTimeMicros = diskTimeMicros;
+
         this._tickCount++;
-        if (this._lastDiskPercent === undefined || this._tickCount % DISK_SAMPLE_INTERVAL_TICKS === 0) {
+        if (this._lastDiskPercent === undefined || this._tickCount % DISK_SPACE_INTERVAL_TICKS === 0) {
             const { used, free } = readFilesystem('/');
             this._lastDiskPercent = diskPercentFromSizes(used + free, free);
         }
-        updateSparkline(this._rows.disk, this._lastDiskPercent);
         setAlert(this._rows.disk, this._lastDiskPercent >= ALERT_DISK_PERCENT);
 
         const gpuPercent = this._sensors.gpu ? readSensor(this._sensors.gpu.busy) : null;
@@ -235,7 +253,8 @@ export default class MonitorOverlayExtension extends Extension {
         }
 
         this._details.update({
-            statText, cpuPercent, cpuTemperature, meminfoText, netMap, isPhysical, rxPerSecond, txPerSecond, gpuPercent, fanSpeeds, battery,
+            statText, cpuPercent, cpuTemperature, meminfoText, netMap, isPhysical, rxPerSecond, txPerSecond,
+            readPerSecond, writtenPerSecond, gpuPercent, fanSpeeds, battery,
         });
     }
 }
