@@ -22,7 +22,10 @@ Click a metric for details, or right-click the bar to change it:
   screen.
 - Click a metric for details: per-core load, temperature and top processes
   for the CPU, and similar panels for the rest.
-- The network panel shows your public IP, private IPs, and the addresses of
+- The network panel shows Wi-Fi signal strength and link speed. For Wi-Fi this
+  is the current sending speed, which changes all the time; for a cable it is
+  the speed of the connection. Values that aren't available are hidden.
+- It also shows your public IP, private IPs, and the addresses of
   Docker, VPNs and other virtual networks. To find the public IP it asks
   [api.ipify.org](https://www.ipify.org) each time you open the panel. You can
   turn this off in the settings; the extension makes no other requests.

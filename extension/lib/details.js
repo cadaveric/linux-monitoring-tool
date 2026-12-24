@@ -8,6 +8,8 @@ import { parseMounts } from './diskStats.js';
 import { diskPercentFromSizes } from './diskUsage.js';
 import { GPU_SCAN_COMMAND, parseGpuName, parseGpuScan, topByGpu } from './gpuStats.js';
 import { hasDevice, readFile, readFilesystem } from './files.js';
+import { describeLinks } from './linkStats.js';
+import { readLinks } from './links.js';
 import { groupAddresses, isPhysicalInterface } from './netFilter.js';
 import { SCAN_COMMAND, parseProcessScan, topByCpu, topByMemory } from './processStats.js';
 import { cpuPercentFromSnapshots, parseCoreSnapshots, parseCpuInfo, parseMemDetails } from './procStats.js';
@@ -25,6 +27,7 @@ export class Details {
         this._settings = settings;
         this._http = new Soup.Session({ timeout: 5 });
         this._scanPending = false;
+        this._linksPending = false;
         this._sample = null;
         this._formatTemperature = (millidegrees) => formatTemperature(millidegrees, settings.get_string('temperature-unit'));
 
@@ -68,7 +71,11 @@ export class Details {
         this._net = new DetailsMenu({
             row: rows.net,
             title: 'Network',
-            stats: [['down', 'Download'], ['up', 'Upload'], ['received', 'Received since startup'], ['sent', 'Sent since startup'], ['publicIp', 'Public IP']],
+            stats: [
+                ['down', 'Download'], ['up', 'Upload'],
+                ['signal', 'Wi-Fi signal'], ['wifiSpeed', 'Wi-Fi link speed (sending)'], ['wiredSpeed', 'Wired link speed'],
+                ['received', 'Received since startup'], ['sent', 'Sent since startup'], ['publicIp', 'Public IP'],
+            ],
             lists: ['Private IPs', 'Apps and virtual networks'],
             onOpen: () => {
                 this._showAddresses();
@@ -76,6 +83,7 @@ export class Details {
                 this.update();
             },
         });
+        this._net.setStats(describeLinks([]));
 
         this._fan = new DetailsMenu({
             row: rows.fan,
@@ -256,7 +264,8 @@ export class Details {
     }
 
     _updateNet({ netMap, isPhysical, rxPerSecond, txPerSecond }) {
-        const interfaces = [...netMap].filter(([name]) => isPhysical(name)).map(([, counters]) => counters);
+        const physical = [...netMap].filter(([name]) => isPhysical(name));
+        const interfaces = physical.map(([, counters]) => counters);
         const sum = (key) => interfaces.reduce((total, counters) => total + counters[key], 0);
         const format = this._settings.get_string('network-unit') === 'bits' ? formatBitRate : formatByteRate;
         this._net.setStats({
@@ -265,6 +274,19 @@ export class Details {
             received: formatBytes(sum('rxBytes')),
             sent: formatBytes(sum('txBytes')),
         });
+        this._showLinks(physical.map(([name]) => name));
+    }
+
+    async _showLinks(names) {
+        if (this._linksPending) {
+            return;
+        }
+        this._linksPending = true;
+        const links = await readLinks(names, this._cancellable);
+        this._linksPending = false;
+        if (!this._cancellable.is_cancelled()) {
+            this._net.setStats(describeLinks(links));
+        }
     }
 
     _showAddresses() {

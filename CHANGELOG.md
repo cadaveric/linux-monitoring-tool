@@ -120,6 +120,11 @@ redesign below, not a defect in the fix itself.
   those of Docker, VPNs and other virtual networks (IPv4 only). The public IP
   comes from `api.ipify.org`, asked only when the panel opens. The new
   `show-public-ip` setting (on by default) turns that off.
+- The network panel shows Wi-Fi signal strength and link speed while it is
+  open. Wi-Fi values come from NetworkManager over D-Bus (signal in percent, and
+  the current sending rate, which can lag a few seconds); wired speed comes from
+  `/sys/class/net/<name>/speed`. Rows without a value are hidden, and nothing
+  triggers a Wi-Fi scan. The wired row is untested on real hardware.
 
 ### Handoff — outstanding work
 
